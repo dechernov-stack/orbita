@@ -109,6 +109,12 @@ export function BridgeScreen({ project, onGo }: {
             карта фазы
           </button>
         </div>
+        {вид.budget && (
+          <div className={вид.budget.warning ? 'v2-bad' : 'v2-empty__why'} data-why="почему-нельзя"
+            title="лимит живых вызовов ИИ проекта; поднимает руководитель проекта">
+            {вид.budget.words}{вид.budget.warning ? ' · израсходовано больше 80 %: дорогие вызовы — с подтверждением' : ''}
+          </div>
+        )}
       </div>
 
       {/* 2 · Решить: очередь, каждая строка — один клик в место решения. */}

@@ -56,6 +56,8 @@ class BridgeRoutes(
     private val today: () -> LocalDate = { LocalDate.now() },
     /** Приём знаний — следующему шагу: предложения сцены и непрочитанные документы. */
     private val intake: orbita.knowledge.api.Intake? = null,
+    /** Бюджет вызовов — строкой мостика; null — строки нет. */
+    private val budget: orbita.ai.api.Budget? = null,
 ) {
 
     /** Один следующий шаг поверх очереди (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть А). */
@@ -89,6 +91,14 @@ class BridgeRoutes(
         ответ.put("project", проект)
         ответ.set<JsonNode>("route", маршрут(фаза, точка))
         ответ.set<JsonNode>("next", следующий.of(проект, фаза, точка, дней(точка?.plannedDate), поручения))
+        budget?.let { б ->
+            runCatching { б.state(проект) }.getOrNull()?.let { с ->
+                ответ.putObject("budget")
+                    .put("words", "вызовы ИИ: ${BudgetRoutes.деньги(с.spentUsd)} из ${BudgetRoutes.деньги(с.limitUsd)} до ${с.until}, осталось ${BudgetRoutes.деньги(с.leftUsd)}")
+                    .put("percent", Math.round(с.share * 100).toInt())
+                    .put("warning", с.warning)
+            }
+        }
         val очередь = очередь(проект, фаза, точка)
         val видимые = ответ.putArray("decide")
         очередь.take(ПОТОЛОК_ОЧЕРЕДИ).forEach { видимые.add(it) }

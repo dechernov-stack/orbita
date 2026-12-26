@@ -24,6 +24,11 @@ data class Answer(
     val cached: Boolean = false,
     /** Секунды живого вызова провайдера (ответ владельца 25.09: у каждого вызова — токены и секунды); у ответа из журнала — секунды исходного вызова. */
     val seconds: Double? = null,
+    /**
+     * Стоимость вызова в долларах, если её назвал провайдер (OpenRouter отдаёт
+     * её в учёте ответа). Нет — служба считает по токенам и ценам модели.
+     */
+    val costUsd: Double? = null,
 )
 
 /** Канал недоступен: ключа нет, провайдер перегружен, поток оборван. */
@@ -82,6 +87,8 @@ data class CallRecord(
     val at: String,
     val cached: Boolean,
     val seconds: Double? = null,
+    /** Стоимость вызова, $; у старых записей нет — их считает бюджет по токенам. */
+    val costUsd: Double? = null,
 )
 
 interface AiService {
@@ -130,6 +137,17 @@ interface AiService {
 
     /** Записать ответ в журнал вызовов (на потоке запросов; база — только здесь). */
     fun record(project: String, kind: String, prompt: String, answer: Answer)
+
+    /**
+     * Пропуск бюджета для вызова, который уйдёт в сеть МИМО `ask` — фоновым
+     * `askDetached`. Зовётся на потоке запросов до постановки задания: отказ
+     * бюджета ([BudgetRefused], [BudgetConfirmationNeeded]) — до сети.
+     * Повтор, ответ на который уже в журнале, бюджет не трогает.
+     */
+    fun admit(project: String, kind: String, prompt: String, maxTokens: Int? = null) {}
+
+    /** Модель, назначенная виду вызова (`ORBITA_AI_MODELS`); null — модель транспорта по умолчанию. */
+    fun modelFor(kind: String): String? = null
 
     fun journal(project: String): List<CallRecord>
 }
@@ -602,3 +620,89 @@ data class ScenarioProposalRun(
 data class ScenariosAccepted(val run: String, val created: List<String>, val skipped: List<String>, val note: String)
 
 data class ScenariosUndone(val run: String, val cancelled: Int, val note: String)
+
+// ——— Бюджет живых вызовов (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть Б) ———
+
+/** Оценка вызова до сети: верхняя граница, а не точная цена. */
+data class Estimate(
+    val model: String,
+    val tokensIn: Int,
+    val tokensOut: Int,
+    /** null — цены модели не знает никто: оценить нельзя. */
+    val usd: Double?,
+    /** Откуда цена: prices · ceiling (взята самая дорогая известная) · none. */
+    val priceSource: String,
+)
+
+/** Состояние бюджета проекта: всё считает сервер, экран только показывает. */
+data class BudgetState(
+    val project: String,
+    val limitUsd: Double,
+    val spentUsd: Double,
+    val leftUsd: Double,
+    /** Израсходованная доля, 0…1 и больше при перерасходе. */
+    val share: Double,
+    /** Израсходовано не меньше порога предупреждения (80 %). */
+    val warning: Boolean,
+    /** Точка, до которой действует лимит. */
+    val until: String,
+    /** Расход по видам вызова. */
+    val byKind: Map<String, Double>,
+    /** Вызовов в журнале без цены — их стоимость неизвестна и в сумму не вошла. */
+    val unpriced: Int,
+    /** Порог подтверждения дорогого вызова после предупреждения. */
+    val confirmAboveUsd: Double,
+    /** Модель по умолчанию и модели по видам вызова — что сейчас включено. */
+    val defaultModel: String,
+    val modelsByKind: Map<String, String>,
+    val history: List<LimitChange>,
+)
+
+data class LimitChange(val at: String, val by: String, val fromUsd: Double?, val toUsd: Double, val reason: String)
+
+/** Вызов не помещается в остаток: в сеть он не ушёл. */
+class BudgetRefused(message: String, val estimate: Estimate, val state: BudgetState) : RuntimeException(message)
+
+/** Предупреждение уже горит, а вызов дорогой: нужен явный «да» руководителя. */
+class BudgetConfirmationNeeded(message: String, val estimate: Estimate, val state: BudgetState) : RuntimeException(message)
+
+/**
+ * Согласие на дорогой вызов — на время одного запроса: граница ставит его по
+ * явному флагу запроса (`budget_confirmed=1`), служба читает. Фоновый поток
+ * согласия не видит — поэтому пропуск фонового вызова делается до постановки.
+ */
+object BudgetConsent {
+    private val флаг = ThreadLocal.withInitial { false }
+
+    fun given(): Boolean = флаг.get()
+
+    fun <T> with(согласие: Boolean, тело: () -> T): T {
+        val было = флаг.get()
+        флаг.set(согласие)
+        try {
+            return тело()
+        } finally {
+            флаг.set(было)
+        }
+    }
+}
+
+/** Бюджет живых вызовов проекта. */
+interface Budget {
+    fun state(project: String): BudgetState
+
+    /** Оценка вызова: промпт → токены входа, потолок ответа → токены выхода, × цена модели. */
+    fun estimate(project: String, kind: String, promptChars: Int, maxTokens: Int? = null, model: String? = null): Estimate
+
+    /** Пропуск: не помещается — [BudgetRefused]; дорогой после предупреждения без согласия — [BudgetConfirmationNeeded]. */
+    fun admit(project: String, kind: String, promptChars: Int, maxTokens: Int? = null, model: String? = null)
+
+    /** Новый лимит — решение руководителя проекта; прежний остаётся строкой истории. */
+    fun setLimit(project: String, limitUsd: Double, reason: String, by: String): BudgetState
+
+    /** Модель для вида вызова: явно названная → назначенная виду → по умолчанию транспорта (null). */
+    fun modelFor(kind: String, explicit: String?): String?
+
+    /** Стоимость состоявшегося вызова: названная провайдером либо по ценам; источник — вторым. */
+    fun cost(answer: Answer): Pair<Double?, String>
+}
