@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
 import { мостикApi, type Блокер, type КачествоСцены, type Куда, type Мостик } from './bridge.api'
 import { Маркер } from './markers'
+import { совместноеApi } from './joint.api'
 import { useАвтор } from './research'
 
 /** Учётки проекта — пикеру исполнителя у кнопки «Поручить». */
@@ -35,6 +36,13 @@ export function BridgeScreen({ project, onGo }: {
     мостикApi.мостик(project).then(setВид).catch((e) => setОтказ(String(e.message ?? e)))
     мостикApi.качество(project).then((к) => setКачество(к.scenes)).catch(() => setКачество([]))
   }, [project])
+  const вИсследование = (сцена: string, вопрос: string) => {
+    if (!project) return
+    setОтказРолей(null)
+    совместноеApi.изКачества(project, сцена, вопрос, автор || 'руководитель проекта')
+      .then(() => onGo({ section: 'work', scene: сцена }))
+      .catch((e) => setОтказРолей(String(e.message ?? e)))
+  }
   const проверитьРолями = (сцена: string) => {
     if (!project) return
     setПроверяю(сцена)
@@ -151,7 +159,16 @@ export function BridgeScreen({ project, onGo }: {
               {к.findings.map((н, i) => (
                 <div key={i} className="v2-quality__row">
                   <span className={н.severity === 'blocking' ? 'v2-bad' : 'v2-empty__why'}>{н.severity === 'blocking' ? 'держит' : 'совет'}</span>
-                  <span>{н.text}{н.question ? ` — вопрос для исследования: ${н.question}` : ''}</span>
+                  <span>
+                    {н.text}{н.question ? ` — вопрос для исследования: ${н.question}` : ''}
+                    {н.question && (
+                      <>
+                        {' '}
+                        <button type="button" className="v2-link" title="завести задачу исследования с этим вопросом: ответят модели и ассистенты разных компаний"
+                          onClick={() => вИсследование(к.scene, н.question!)}>в исследование</button>
+                      </>
+                    )}
+                  </span>
                   <span className="v2-empty__why">{н.source === 'lens' ? (н.lens ?? 'роли') : 'правило'}</span>
                 </div>
               ))}
