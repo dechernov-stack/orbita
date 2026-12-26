@@ -7,6 +7,9 @@
 // здесь только порядок, в котором его читать:
 //
 //   1. открытое замечание обзора — сцена возвращена, это решение РП;
+//   1б. держащая находка проверки качества на пройденной сцене;
+//   1в. диспут ждёт ответа руководителя; оценку Delphi можно закрыть или
+//      перенести итог;
 //   2. первое невыполненное условие открытой сцены (сначала сцены, которые
 //      держат ближайшую точку, потом по порядку шаблона); способ закрыть
 //      условие — первый применимый из перечня данных: принять предложенное ·
@@ -85,6 +88,48 @@ class NextStep(
             }
         }
 
+        // 1в. Решение ждёт ответа руководителя: диспут прогнан — роли заняли
+        // позиции, секретарь свёл; без ответа «да» или «нет, потому что…» оно
+        // не записано. Затем оценки Delphi, которые можно закрыть или перенести.
+        store.list(область, "dispute").filter { it.doc.path("stage").asText() == "awaiting_verdict" }.minByOrNull { it.code }?.let { д ->
+            val ключ = д.doc.path("synthesis").path("recommendation").asText("")
+            val вариант = д.doc.path("options").firstOrNull { it.path("key").asText() == ключ }?.path("text")?.asText("") ?: ключ
+            val текст = "Ответьте на диспут «${д.doc.path("subject").asText("")}»: роли советуют «${вариант.take(120)}» — «да» или «нет, потому что…»"
+            val сцена = фаза.scenes.firstOrNull { it.key == д.doc.path("scene").asText("") }
+            return шаг(
+                правило = "decision",
+                почему = "диспут ${д.code} прогнан и ждёт ответа руководителя проекта",
+                сцена = сцена, условие = null,
+                что = текст,
+                зачем = "решение без ответа не записано: следующие шаги не на что опереть",
+                итог = "записанное решение с обоснованием, отклонёнными и особым мнением",
+                основной = Способ("decision", текст, куда("bridge", сцена?.key, д.code)),
+                запасные = emptyList(), точка = точка, дней = дней, поручения = поручения,
+            )
+        }
+        store.list(область, "delphi").sortedBy { it.code }.firstNotNullOfOrNull { о ->
+            val д = о.doc
+            val оценок = д.path("rounds").lastOrNull()?.path("estimates")?.size() ?: 0
+            when {
+                д.path("stage").asText() == "open" && оценок >= 3 ->
+                    "Закройте раунд оценки «${д.path("question").asText("")}»: оценок $оценок, сервер посчитает медиану и разброс"
+                д.path("stage").asText() == "closed" && д.path("target").asText("").isNotBlank() && !д.path("applied").asBoolean(false) ->
+                    "Перенесите итог оценки «${д.path("question").asText("")}» в запись ${д.path("target").asText("")}"
+                else -> null
+            }?.let { о to it }
+        }?.let { (о, текст) ->
+            return шаг(
+                правило = "delphi",
+                почему = "оценка ${о.code} ждёт руководителя проекта",
+                сцена = null, условие = null,
+                что = текст,
+                зачем = "оценка специалистов не попадёт в проект, пока раунд не закрыт и итог не перенесён",
+                итог = "медиана оценок в поле записи",
+                основной = Способ("delphi", текст, куда("bridge", null, о.code)),
+                запасные = emptyList(), точка = точка, дней = дней, поручения = поручения,
+            )
+        }
+
         // 2. Открытые сцены: сначала те, что держат ближайшую точку.
         val открытые = фаза.scenes.filter { it.state == SceneState.OPEN && it.exit.any { у -> !у.passed } }
             .sortedWith(compareBy({ if (точка != null && it.gate == точка.key) 0 else 1 }, { it.order }))
@@ -159,6 +204,10 @@ class NextStep(
                 "research" -> if (ключСцены != null)
                     Способ(вид, подставить(способ(вид).path("do").asText(""), mapOf("noun" to существительное)),
                         куда("work", ключСцены, null)) else null
+                "dispute" -> диспутВариантов(проект)?.let { идущий ->
+                    Способ(вид, подставить(способ(вид).path("do").asText(""), mapOf("noun" to существительное)),
+                        куда("bridge", ключСцены, идущий.ifBlank { null }))
+                }
                 "manual" -> Способ(вид, ручной, куда(if (сцена == null && точка != null) "points" else "work", ключСцены, if (сцена == null) точка?.key else null))
                 else -> null
             }
@@ -201,6 +250,19 @@ class NextStep(
         } ?: 0
         val всего = карточки.size + плана
         return if (всего > 0) всего to запуск else null
+    }
+
+    /**
+     * Диспут о базовом варианте применим, когда вариантов построения два и
+     * больше: «» — завести новый, код — уже заведённый и не решённый; null —
+     * сравнивать не с чем.
+     */
+    private fun диспутВариантов(проект: String): String? {
+        val область = Area.Project(проект)
+        if (store.list(область, "constellation_variant").count { it.status != "cancelled" } < 2) return null
+        return store.list(область, "dispute").firstOrNull {
+            it.doc.path("type").asText() == "variant" && it.doc.path("stage").asText() in setOf("awaiting_run", "awaiting_verdict")
+        }?.code ?: ""
     }
 
     /**

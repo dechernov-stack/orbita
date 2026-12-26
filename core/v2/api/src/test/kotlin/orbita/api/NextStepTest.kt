@@ -179,6 +179,39 @@ class NextStepTest {
     }
 
     @Test
+    fun `диспут ждёт ответа — шаг «ответьте», затем оценка Delphi, которую можно закрыть`() {
+        замысел()
+        store.create(
+            "DS-0001", "dispute", область, "7",
+            mapper.readTree(
+                """{"subject":"Базовый вариант","type":"variant","stage":"awaiting_verdict","author":"Чернов Д.",
+                    "options":[{"key":"A","text":"VAR-1 «Walker»"},{"key":"B","text":"VAR-2 «ССО»"}],
+                    "synthesis":{"recommendation":"B","confidence":70,"summary":"ССО дешевле"}}""",
+            ),
+            провенанс,
+        )
+        val ш = шаг()
+        assertEquals("decision", ш.path("rule").asText())
+        assertTrue(ш.path("do").asText().contains("VAR-2 «ССО»"), ш.path("do").asText())
+        assertEquals("bridge", ш.path("action").path("where").path("section").asText())
+        assertEquals("DS-0001", ш.path("action").path("where").path("code").asText())
+
+        val д = store.byCode(область, "DS-0001")!!
+        store.update(д.id, (д.doc.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()).put("stage", "accepted"), провенанс)
+        store.create(
+            "DL-0001", "delphi", область, null,
+            mapper.readTree(
+                """{"question":"TRL двигателя","scale":"trl","stage":"open","author":"Чернов Д.",
+                    "rounds":[{"n":1,"estimates":[{"participant":"а","value":4},{"participant":"б","value":5},{"participant":"в","value":5}]}]}""",
+            ),
+            провенанс,
+        )
+        val ш2 = шаг()
+        assertEquals("delphi", ш2.path("rule").asText())
+        assertTrue(ш2.path("do").asText().startsWith("Закройте раунд"), ш2.path("do").asText())
+    }
+
+    @Test
     fun `открытое замечание обзора идёт впереди условий сцен`() {
         замысел()
         router.handle(
