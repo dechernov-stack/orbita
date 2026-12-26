@@ -70,6 +70,8 @@ class V2Router(
     private val qualityRoutes: QualityRoutes? = null,
     /** Совместное исследование: стоит в цепочке до исследования полноты. */
     private val jointResearchRoutes: JointResearchRoutes? = null,
+    /** Диспут и Delphi на решениях (ЗАДАНИЕ-ДИСПУТ-И-DELPHI); null — сборка без них. */
+    private val decisionRoutes: DecisionRoutes? = null,
 ) {
 
     /**
@@ -155,6 +157,7 @@ class V2Router(
             ?: bridgeRoutes?.handle(method, path, query, body, actor)
             ?: budgetRoutes?.handle(method, path, query, body, actor)
             ?: qualityRoutes?.handle(method, path, query, body, actor)
+            ?: decisionRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**

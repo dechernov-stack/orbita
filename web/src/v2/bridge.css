@@ -31,3 +31,11 @@
 .v2-joint { border-top: 1px solid var(--graphite); margin-top: var(--pad-m); padding-top: var(--pad-s, 4px); }
 .v2-joint__table { width: 100%; border-collapse: collapse; margin: var(--pad-s, 4px) 0; }
 .v2-joint__table td, .v2-joint__table th { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--graphite); vertical-align: top; }
+
+/* Решения: диспут и оценки (ЗАДАНИЕ-ДИСПУТ-И-DELPHI). */
+.v2-decision { border-top: 1px solid var(--line); padding: var(--pad-s) 0; display: grid; gap: var(--pad-s); }
+.v2-decision--focus { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: var(--radius); }
+.v2-decision__options { margin: 0; padding-left: 18px; }
+.v2-decision__voice td { font-weight: 600; }
+.v2-decision__synthesis { display: grid; gap: 2px; }
+.v2-decision__new summary { cursor: pointer; }

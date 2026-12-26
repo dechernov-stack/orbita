@@ -212,6 +212,19 @@ object AiFactory {
             .split(',').map { it.trim() }.filter { it.isNotBlank() },
     ): JointResearch = orbita.ai.internal.JointResearchService(store, links, research, intake, service, models, mapper)
 
+    /** Диспут на решениях: позиции ролей, ведущий без модели, сводка — через службу вызовов. */
+    fun disputes(
+        store: EntityStore,
+        service: AiService?,
+        mapper: ObjectMapper = ObjectMapper(),
+        models: List<String> = System.getenv("ORBITA_AI_RESEARCH_MODELS").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotBlank() },
+    ): Disputes = orbita.ai.internal.DisputeService(store, service, models, mapper)
+
+    /** Оценки Delphi: анонимные раунды, медиана и разброс; роли ИИ — через службу вызовов. */
+    fun delphi(store: EntityStore, service: AiService?, mapper: ObjectMapper = ObjectMapper()): Delphi =
+        orbita.ai.internal.DelphiService(store, service, mapper)
+
     /** Проверка качества шага: правила сцен и роли-линзы через службу вызовов. */
     fun quality(
         store: EntityStore,
