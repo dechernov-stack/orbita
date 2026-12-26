@@ -66,6 +66,8 @@ class V2Router(
     private val extract: ((fileName: String, bytes: ByteArray) -> String?)? = null,
     /** Бюджет живых вызовов (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть Б); null — сборка без бюджета. */
     private val budgetRoutes: BudgetRoutes? = null,
+    /** Проверка качества шага (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА); null — сборка без неё. */
+    private val qualityRoutes: QualityRoutes? = null,
 ) {
 
     /**
@@ -149,6 +151,7 @@ class V2Router(
             ?: verifyRoutes?.handle(method, path, query, body, actor)
             ?: bridgeRoutes?.handle(method, path, query, body, actor)
             ?: budgetRoutes?.handle(method, path, query, body, actor)
+            ?: qualityRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**

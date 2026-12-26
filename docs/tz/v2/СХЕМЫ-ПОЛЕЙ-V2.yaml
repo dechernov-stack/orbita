@@ -4217,6 +4217,50 @@ kinds:
     label: ИК-съёмка
   export: —
   engine: есть
+- n: 290
+  code: quality_check
+  name: проверка качества сцены
+  layer: L2
+  born_in: любая
+  status_model: null
+  fields:
+  - name: scene
+    type: str
+    required: true
+    note: 'сцена шаблона фазы, результат которой проверен (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА)'
+    label: Сцена
+  - name: verdict
+    type: enum[enough,rework]
+    required: true
+    note: 'достаточно — блокирующих находок нет; доработать — есть хотя бы одна'
+    label: Вердикт
+  - name: findings
+    type: '[{kind*:enum[completeness,basis,contradiction,other_view,maturity],severity*:enum[blocking,advice],text*:text,target:str,lens:str,source*:enum[rules,lens],question:text}]'
+    required: true
+    note: 'находки правил сцены и ролей-линз; у находки линзы — вопрос для исследования, если её закрывает исследование'
+    label: Находки
+  - name: content_fingerprint
+    type: str
+    required: true
+    note: 'отпечаток проверенного содержимого сцены: изменилось содержимое — проверка устарела'
+    label: Отпечаток содержимого
+  - name: ai_call
+    type: str
+    required: false
+    note: 'запись журнала вызова ролей-линз; стоимость — там'
+    label: Вызов ролей
+  - name: checked_by
+    type: ref account
+    required: true
+    note: ''
+    label: Кто запустил
+  - name: checked_at
+    type: ts
+    required: true
+    note: ''
+    label: Когда
+  export: —
+  engine: новый
 versioning_rules:
 - правка поля → новая версия объекта (автор, valid_from); старая остаётся
 - правка после baseline → только с basis; помета after_baseline_changed; связи объекта → suspect
@@ -4423,6 +4467,21 @@ field_rules:
   status_labels: метки статусной модели вида — в enum_labels под ключом <вид>.status (requirement.status и т.д.)
   ref_labels: у полей-ссылок на справочники (method_catalog, unit, qos_class) метка значения — имя записи справочника; enum_labels для них не нужен
 enum_labels:
+  quality_check.verdict:
+    enough: достаточно
+    rework: доработать
+  quality_check.findings.kind:
+    completeness: полнота
+    basis: основание
+    contradiction: противоречие
+    other_view: другая точка зрения
+    maturity: зрелость технологии
+  quality_check.findings.severity:
+    blocking: держит
+    advice: совет
+  quality_check.findings.source:
+    rules: правила сцены
+    lens: роли-линзы
   ai_call.cost_source:
     provider: названа провайдером
     prices: по ценам модели
