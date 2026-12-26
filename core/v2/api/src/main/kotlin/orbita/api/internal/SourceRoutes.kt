@@ -161,6 +161,17 @@ class SourceRoutes(
         val без = всего - (счёт[Sourcing.DOCUMENT] ?: 0) - (счёт[Sourcing.EXPERT] ?: 0)
         у.put("total", всего).put("ungrounded", без)
         у.put("words", словаСчёта(счёт))
+        // Подписи состояний, материалы и точки — экрану для отбора и формы:
+        // своих копий перечней у клиента нет.
+        у.putArray("states").also { а -> ПОРЯДОК.forEach { к -> а.addObject().put("key", к).put("title", ИМЕНА.getValue(к)).put("count", счёт[к] ?: 0) } }
+        у.putArray("materials").also { а ->
+            store.list(Area.Project(проект), "material").sortedBy { it.code }
+                .forEach { а.addObject().put("code", it.code).put("title", it.doc.path("title").asText("").ifBlank { it.code }) }
+        }
+        у.putArray("gates").also { а ->
+            store.list(Area.Project(проект), "gate").sortedBy { it.createdAt }
+                .forEach { а.addObject().put("key", it.code).put("title", it.doc.path("title").asText("").ifBlank { it.code }) }
+        }
         val строки = у.putArray("items")
         записи(проект)
             .filter { вид.isNullOrBlank() || it.kind == вид }
@@ -170,7 +181,7 @@ class SourceRoutes(
             .forEach { (з, с) ->
                 val строка = строки.addObject()
                 строка.put("code", з.code).put("kind", з.kind).put("kind_title", название(з.kind)).put("name", имя(з))
-                строка.put("version", з.version).put("state", с)
+                строка.put("version", з.version).put("state", с).put("state_title", ИМЕНА.getValue(с))
                 val б = явные[з.code]
                 строка.put("stale", б != null && !Sourcing.implicit(links, з) && б.doc.path("target_version").asInt() < з.version)
                 б?.let { строка.set<JsonNode>("basis", основание(проект, it)) }
@@ -210,6 +221,10 @@ class SourceRoutes(
 
     companion object {
         /** Сначала то, что требует внимания. */
+        val ИМЕНА = mapOf(
+            Sourcing.NONE to "не разобрано", Sourcing.EXPERT_PENDING to "ждёт подтверждения специалиста",
+            Sourcing.ASSUMPTION to "допущение", Sourcing.EXPERT to "слово специалиста", Sourcing.DOCUMENT to "документ",
+        )
         val ПОРЯДОК = listOf(Sourcing.NONE, Sourcing.EXPERT_PENDING, Sourcing.ASSUMPTION, Sourcing.EXPERT, Sourcing.DOCUMENT)
 
         fun сжать(т: String): String = т.replace(Regex("\\s+"), " ").trim().lowercase()
