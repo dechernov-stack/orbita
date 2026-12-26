@@ -29,7 +29,7 @@ class DecisionRoutes(
         if (!path.startsWith("/v2/disputes") && !path.startsWith("/v2/delphi")) return null
         val проект = query["project"]?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("укажите ?project=<код проекта>")
         val тело = (mapper.readTree(body ?: "{}") as? ObjectNode) ?: mapper.createObjectNode()
-        val автор = actor?.name ?: тело.path("author").asText("").trim()
+        val автор = actor?.name ?: тело.path("author").asText("").trim().ifBlank { query["author"].orEmpty().trim() }
         fun нуженАвтор(что: String) = require(автор.isNotBlank()) { "укажите author — $что" }
         fun толькоРП(что: String): V2Router.Ответ? =
             if (actor != null && "lead" !in actor.roles) {
