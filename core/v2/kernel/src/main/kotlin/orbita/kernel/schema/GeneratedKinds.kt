@@ -190,6 +190,7 @@ object GeneratedKinds {
     val enumLabels: Map<String, Map<String, String>> = mapOf(
         "action.decision" to mapOf("pending" to "ждёт", "accepted" to "принято", "rejected" to "отклонено"),
         "action.kind" to mapOf("create_typical" to "завести типовое", "create_entity" to "завести сущность", "update_params" to "обновить параметры", "compare" to "сравнить", "request_data" to "запросить данные", "flag_conflict" to "отметить противоречие", "create_decision" to "завести решение", "create_risk" to "завести риск", "attach_context" to "приложить обстановку"),
+        "ai_call.cost_source" to mapOf("provider" to "названа провайдером", "prices" to "по ценам модели", "ceiling" to "по самой дорогой цене", "recount" to "пересчитано по токенам"),
         "ai_call.outcome" to mapOf("ok" to "успешно", "error" to "ошибка", "aborted" to "прерван"),
         "architecture_template.functions.layer" to mapOf("SA" to "системный (SA)", "LA" to "логический (LA)"),
         "assignment.target.kind" to mapOf("gap" to "разрыв", "activity" to "мероприятие"),

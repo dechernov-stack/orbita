@@ -4423,6 +4423,11 @@ field_rules:
   status_labels: метки статусной модели вида — в enum_labels под ключом <вид>.status (requirement.status и т.д.)
   ref_labels: у полей-ссылок на справочники (method_catalog, unit, qos_class) метка значения — имя записи справочника; enum_labels для них не нужен
 enum_labels:
+  ai_call.cost_source:
+    provider: названа провайдером
+    prices: по ценам модели
+    ceiling: по самой дорогой цене
+    recount: пересчитано по токенам
   requirement.level:
     project: проектное
     scenario: сценарное
