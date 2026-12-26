@@ -72,6 +72,8 @@ class V2Router(
     private val jointResearchRoutes: JointResearchRoutes? = null,
     /** Диспут и Delphi на решениях (ЗАДАНИЕ-ДИСПУТ-И-DELPHI); null — сборка без них. */
     private val decisionRoutes: DecisionRoutes? = null,
+    /** Замер прогона до KDP-B (ЗАДАНИЕ-ЗАМЕР); null — сборка без него. */
+    private val trialRoutes: TrialRoutes? = null,
 ) {
 
     /**
@@ -158,6 +160,7 @@ class V2Router(
             ?: budgetRoutes?.handle(method, path, query, body, actor)
             ?: qualityRoutes?.handle(method, path, query, body, actor)
             ?: decisionRoutes?.handle(method, path, query, body, actor)
+            ?: trialRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**

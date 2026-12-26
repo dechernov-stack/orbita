@@ -453,6 +453,24 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
                 orbita.ai.api.AiFactory.delphi(store, служба, mapper),
                 mapper,
             ),
+            // Замер (пункт 8 карты): маршрут — сцены и точки шаблонов обеих
+            // фаз, время до точки — по решениям точек, расход — по бюджету.
+            trialRoutes = orbita.api.internal.TrialRoutes(
+                store, mapper,
+                маршрут = {
+                    val шаблоныФаз = listOf("PHT-9001", "PHT-9002").mapNotNull { runCatching { полки.phaseTemplate(it) }.getOrNull() }
+                    orbita.api.internal.TrialRoutes.Маршрут(
+                        scenes = шаблоныФаз.flatMap { ш -> ш.path("scenes").map { it.path("key").asText() to it.path("title").asText("") } },
+                        gates = шаблоныФаз.flatMap { ш -> ш.path("points").map { it.path("key").asText() to it.path("title").asText("").ifBlank { it.path("key").asText() } } },
+                    )
+                },
+                проверяемые = { проверкаКачества.scenes().toSet() },
+                точки = { p ->
+                    val прошли = записиТочек.passed(p)
+                    записиТочек.decisions(p).filter { it.key in прошли && it.value.outcome == "approve" }.mapValues { it.value.at }
+                },
+                расход = { p -> бюджетВызовов.state(p).let { it.spentUsd to it.unpriced } },
+            ),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),
             jobs = очередьРазбора,
