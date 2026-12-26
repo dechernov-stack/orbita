@@ -110,7 +110,7 @@ export function BridgeScreen({ project, onGo }: {
           </button>
         </div>
         {вид.budget && (
-          <div className={вид.budget.warning ? 'v2-bad' : 'v2-empty__why'} data-why="бюджет-вызовов"
+          <div className={вид.budget.warning ? 'v2-bad' : 'v2-empty__why'} data-why="почему-нельзя"
             title="лимит живых вызовов ИИ проекта; поднимает руководитель проекта">
             {вид.budget.words}{вид.budget.warning ? ' · израсходовано больше 80 %: дорогие вызовы — с подтверждением' : ''}
           </div>
