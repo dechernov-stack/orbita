@@ -4473,6 +4473,65 @@ kinds:
     label: Кто завёл
   export: —
   engine: новый
+- n: 294
+  code: trial
+  name: прогон замера
+  layer: L2
+  born_in: 1
+  status_model: null
+  fields:
+  - name: path
+    type: enum[current,guided]
+    required: true
+    note: 'current — нынешним путём (режим эксперта, без ведения); guided — с ведением (мостик, следующий шаг, проверка, диспут)'
+    label: Путь
+  - name: mission
+    type: str
+    required: true
+    note: 'одна и та же миссия в обоих прогонах — иначе время не сравнить'
+    label: Миссия
+  - name: tester
+    type: str
+    required: true
+    note: 'руководитель проекта, не участвовавший в разработке системы'
+    label: Кто проходит
+  - name: observer
+    type: ref account
+    required: true
+    note: 'ведущий испытаний: заводит замер и ставит отметки'
+    label: Ведущий испытаний
+  - name: stage
+    type: enum[running,paused,finished]
+    required: true
+    note: ''
+    label: Стадия
+  - name: started_at
+    type: ts
+    required: true
+    note: 'время создания проекта: мера цели — от создания проекта до KDP-B'
+    label: Начало
+  - name: finished_at
+    type: ts
+    required: false
+    note: ''
+    label: Конец
+  - name: pauses
+    type: '[{from*:ts,to:ts,reason:text}]'
+    required: false
+    note: 'перерывы: время в паузе из меры вычитается'
+    label: Перерывы
+  - name: marks
+    type: '[{at*:ts,kind*:enum[question,exit,help,silent,note],scene:str,text:text,by*:str}]'
+    required: false
+    note: 'question — «что делать дальше»; exit — выход из интерфейса; help — обращение к разработчику; silent — система не назвала причину отказа'
+    label: Отметки
+  - name: result
+    type: '{active_minutes*:num,gates:[{gate*:str,title:str,at*:ts,minutes*:num}],unchecked_scenes:[str],cost_usd:num,unpriced:int}'
+    required: false
+    note: 'снимок мер на конце прогона: позднейшие правки проекта его не меняют'
+    label: Итог
+  export: —
+  engine: новый
 versioning_rules:
 - правка поля → новая версия объекта (автор, valid_from); старая остаётся
 - правка после baseline → только с basis; помета after_baseline_changed; связи объекта → suspect
@@ -4699,6 +4758,19 @@ enum_labels:
   delphi.stage:
     open: идёт раунд
     closed: сошлось
+  trial.path:
+    current: нынешний путь
+    guided: с ведением
+  trial.stage:
+    running: идёт
+    paused: перерыв
+    finished: завершён
+  trial.marks.kind:
+    question: «что делать дальше?»
+    exit: выход из интерфейса
+    help: обращение к разработчику
+    silent: отказ без причины
+    note: заметка
   research_answer.mode:
     live: спросила система
     carried: принёс человек
