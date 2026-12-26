@@ -155,15 +155,53 @@ object AiFactory {
         }
     }
 
-    /** Транспорт по умолчанию: прямой канал с тремя попытками при перегрузке. */
+    /**
+     * Поставщик моделей — окружением стенда: `ORBITA_AI_PROVIDER=openrouter`
+     * (модели разных компаний одним ключом, стоимость в ответе) либо прямой
+     * канал (умолчание). Ключ — `ORBITA_AI_KEY` у обоих.
+     */
+    fun provider(): String =
+        System.getenv("ORBITA_AI_PROVIDER")?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: "anthropic"
+
+    /** Транспорт по умолчанию: выбранный поставщик с тремя попытками при перегрузке. */
     fun transport(mapper: ObjectMapper = ObjectMapper()): Transport =
-        RetryingTransport(HttpTransport(mapper))
+        if (provider() == "openrouter") RetryingTransport(orbita.ai.internal.OpenRouterTransport(mapper))
+        else RetryingTransport(HttpTransport(mapper))
+
+    /** Модель по умолчанию выбранного поставщика — для оценки вызова без явной модели. */
+    private fun defaultModel(): String =
+        System.getenv("ORBITA_AI_MODEL")?.takeIf { it.isNotBlank() }
+            ?: if (provider() == "openrouter") "" else "claude-sonnet-5"
+
+    /**
+     * Бюджет живых вызовов: лимит проекта (умолчание 50 $ до KDP-B, решение
+     * владельца 26.12), цены — перечнем OpenRouter и `ORBITA_AI_PRICES` стенда.
+     */
+    fun budget(store: EntityStore, mapper: ObjectMapper = ObjectMapper()): Budget {
+        // Прежняя пара цен стенда (`ORBITA_AI_PRICE_IN/_OUT`) — цена модели по умолчанию.
+        val вход = System.getenv("ORBITA_AI_PRICE_IN")?.toDoubleOrNull()
+        val выход = System.getenv("ORBITA_AI_PRICE_OUT")?.toDoubleOrNull()
+        val пара = orbita.ai.internal.Prices {
+            if (вход != null && выход != null && defaultModel().isNotBlank()) mapOf(defaultModel() to orbita.ai.internal.Price(вход, выход))
+            else emptyMap()
+        }
+        val стенда = orbita.ai.internal.Prices.layered(
+            orbita.ai.internal.Prices.fromJson(mapper, System.getenv("ORBITA_AI_PRICES")), пара,
+        )
+        val цены = if (provider() == "openrouter") {
+            val адрес = System.getenv("ORBITA_AI_URL")?.takeIf { it.isNotBlank() }
+                ?: orbita.ai.internal.OpenRouterTransport.DEFAULT_URL
+            orbita.ai.internal.Prices.layered(стенда, orbita.ai.internal.OpenRouterPrices(mapper, адрес))
+        } else стенда
+        return orbita.ai.internal.ProjectBudget(store, цены, orbita.ai.internal.BudgetConfig.fromEnv(defaultModel()), mapper)
+    }
 
     fun service(
         store: EntityStore,
         transport: Transport = transport(),
         mapper: ObjectMapper = ObjectMapper(),
-    ): AiService = JournalService(store, transport, mapper)
+        budget: Budget? = null,
+    ): AiService = JournalService(store, transport, mapper, budget)
 
     fun atomize(
         store: EntityStore,

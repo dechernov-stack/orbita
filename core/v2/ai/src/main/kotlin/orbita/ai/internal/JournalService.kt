@@ -4,6 +4,11 @@
 // «оптимизация», а закон: повтор того же промпта в том же проекте
 // возвращает записанный ответ и не звонит. Запись вызова живёт сущностью
 // проекта — по журналу видно, за что заплачено и что пришло из кэша.
+//
+// Бюджет (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть Б): эта служба — единственная
+// дверь к транспорту. Живой вызов проходит пропуск бюджета ДО сети, у записи
+// журнала — стоимость и её источник; модель берётся по виду вызова, если
+// виду она назначена. Сторож обхода — BudgetDoorTest.
 package orbita.ai.internal
 
 import com.fasterxml.jackson.databind.JsonNode
@@ -22,7 +27,16 @@ class JournalService(
     private val store: EntityStore,
     private val transport: Transport,
     private val mapper: ObjectMapper = ObjectMapper(),
+    /** Бюджет проекта; null — без лимита (тесты и стенд без бюджета). */
+    private val budget: orbita.ai.api.Budget? = null,
 ) : AiService {
+
+    override fun modelFor(kind: String): String? = budget?.modelFor(kind, null)
+
+    override fun admit(project: String, kind: String, prompt: String, maxTokens: Int?) {
+        if (cached(project, prompt) != null) return
+        budget?.admit(project, kind, prompt.length, maxTokens, budget.modelFor(kind, null))
+    }
 
     override fun ask(
         project: String,
@@ -44,7 +58,9 @@ class JournalService(
             record(project, kind, ключ, ответ)
             return ответ
         }
-        val ответ = askDetached(prompt, model, maxTokens, schema)
+        val модель = budget?.modelFor(kind, model) ?: model
+        budget?.admit(project, kind, ключ.length, maxTokens, модель)
+        val ответ = askDetached(prompt, модель, maxTokens, schema)
         record(project, kind, ключ, ответ)
         return ответ
     }
@@ -67,7 +83,9 @@ class JournalService(
             record(project, kind, ключ, ответ)
             return ответ
         }
-        val ответ = замер { инструментальный.askWithTools(prompt, model, maxTokens, schema, tools, handler) }
+        val модель = budget?.modelFor(kind, model) ?: model
+        budget?.admit(project, kind, ключ.length, maxTokens, модель)
+        val ответ = замер { инструментальный.askWithTools(prompt, модель, maxTokens, schema, tools, handler) }
         record(project, kind, ключ, ответ)
         return ответ
     }
@@ -109,6 +127,9 @@ class JournalService(
         answer.tokensOut?.let { документ.put("tokens_out", it) }
         answer.seconds?.let { документ.put("seconds", it) }
         документ.put("cached", answer.cached)
+        val (стоимость, источник) = budget?.cost(answer)
+            ?: (if (answer.cached) 0.0 to "provider" else answer.costUsd?.let { it to "provider" } ?: (null to "prices"))
+        стоимость?.let { документ.put("cost_usd", it); документ.put("cost_source", источник) }
         документ.put("at", OffsetDateTime.now().toString())
         val занято = store.list(Area.Project(project), "ai_call").mapNotNull {
             Regex("^AI-(\\d+)$").find(it.code)?.groupValues?.get(1)?.toIntOrNull()
@@ -130,6 +151,7 @@ class JournalService(
                 at = it.doc.path("at").asText(""),
                 cached = it.doc.path("cached").asBoolean(false),
                 seconds = it.doc.path("seconds").takeIf { т -> т.isNumber }?.asDouble(),
+                costUsd = it.doc.path("cost_usd").takeIf { т -> т.isNumber }?.asDouble(),
             )
         }
 
