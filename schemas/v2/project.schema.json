@@ -129,6 +129,53 @@
     "phase_template": {
       "type": "string",
       "description": "ссылка на вид: phase_template шаблон текущей фазы; меняется решением точки вместе с phase_current"
+    },
+    "ai_budget": {
+      "type": "object",
+      "properties": {
+        "limit_usd": {
+          "type": "number"
+        },
+        "until": {
+          "type": "string",
+          "description": "ссылка на вид: gate"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "by": {
+                "type": "string",
+                "description": "ссылка на вид: account"
+              },
+              "from_usd": {
+                "type": "number"
+              },
+              "to_usd": {
+                "type": "number"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "at",
+              "by",
+              "to_usd",
+              "reason"
+            ]
+          }
+        }
+      },
+      "required": [
+        "limit_usd"
+      ],
+      "description": "лимит живых вызовов проекта (ЦЕЛЬ-ВЕДЕНИЕ-ЗА-РУКУ, решение владельца 26.12): по умолчанию 50 $ до KDP-B; поднимает только РП, каждое решение — строкой истории; нет поля — действует умолчание"
     }
   },
   "required": [
