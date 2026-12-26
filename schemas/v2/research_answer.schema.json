@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kis.local/schemas/v2/research_answer.schema.json",
+  "title": "research_answer",
+  "description": "ответ исполнителя совместного исследования — вид 291 слоя L2. Сцена рождения: 3,4,5,7,12,точки. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "стабильный внутренний"
+    },
+    "code": {
+      "type": "string",
+      "description": "человеческий, переименуемый"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ссылка на вид: kind"
+    },
+    "area": {
+      "enum": [
+        "library",
+        "project:id"
+      ]
+    },
+    "born_in": {
+      "type": "string",
+      "description": "ссылка на вид: scene проектная область; библиотека — null"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum по статусной модели вида"
+    },
+    "version": {
+      "type": "integer",
+      "description": "битемпорально"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "manual",
+            "package",
+            "service",
+            "shelf",
+            "import",
+            "example"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "description": "ссылка на вид: account"
+        },
+        "source": {
+          "type": "string",
+          "description": "ссылка на сущность"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "author"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "не печатается"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "task": {
+      "type": "string",
+      "description": "ссылка на вид: research_task задача исследования, на вопросы которой ответ (ЗАДАНИЕ-СОВМЕСТНОЕ-ИССЛЕДОВАНИЕ)"
+    },
+    "executor": {
+      "type": "string",
+      "description": "кто ответил: ассистент, модель, специалист — словами человека"
+    },
+    "company": {
+      "type": "string",
+      "description": "компания исполнителя: вопрос покрыт, когда утверждения со ссылкой пришли от двух разных компаний (метод foresight)"
+    },
+    "mode": {
+      "enum": [
+        "live",
+        "carried"
+      ],
+      "description": "live — система спросила модель сама (бюджет); carried — ответ принёс человек"
+    },
+    "model": {
+      "type": "string"
+    },
+    "material": {
+      "type": "string",
+      "description": "ссылка на вид: material ответ целиком — материал ранга «сомнительный»: разбор и подтверждение источников идут общим путём"
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "integer"
+          },
+          "claims": {
+            "type": "integer"
+          },
+          "sourced": {
+            "type": "integer"
+          },
+          "not_found": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "q",
+          "claims",
+          "sourced"
+        ]
+      },
+      "description": "по вопросам задачи (номер с 1): утверждений, из них со ссылкой на источник; «не найдено» — ответ сказал, что открытые источники молчат"
+    },
+    "sourced_total": {
+      "type": "integer",
+      "description": "утверждений со ссылкой во всём ответе — для сигнала «хватит» (прирост последнего ответа)"
+    },
+    "author": {
+      "type": "string",
+      "description": "ссылка на вид: account"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "kind",
+    "area",
+    "born_in",
+    "status",
+    "version",
+    "provenance",
+    "created_at",
+    "updated_at",
+    "task",
+    "executor",
+    "company",
+    "mode",
+    "material",
+    "coverage",
+    "sourced_total",
+    "author",
+    "at"
+  ]
+}
