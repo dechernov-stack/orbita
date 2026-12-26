@@ -84,6 +84,8 @@ export interface Мостик {
   project: string
   /** Один следующий шаг — над очередью и маршрутом. */
   next?: Шаг
+  /** Бюджет вызовов ИИ: строка словами сервера и признак предупреждения. */
+  budget?: { words: string; percent: number; warning: boolean }
   route: {
     phase: string
     scene: { key: string; title: string }
