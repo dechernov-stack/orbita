@@ -30,6 +30,7 @@ import { Икон, type Пиктограмма } from './icons'
 import { Маркер } from './markers'
 import { инициалы } from './people'
 import { BudgetConfirmHost } from './budgetConfirm'
+import { TrialStrip } from './trial'
 
 /** Раздел рейки. `wave` — волна, в которой раздел оживает. */
 type Section = {
@@ -327,6 +328,8 @@ export function Shell() {
           )}
         </div>
       </header>
+      {/* Замер прогона (пункт 8 карты): полоса видна, только пока прогон идёт. */}
+      {project && <TrialStrip project={project} автор={me} где={SECTIONS.find((с) => с.key === section)?.title ?? section} />}
 
       <div className="v2-layout">
         <nav className="v2-rail" aria-label="разделы">
