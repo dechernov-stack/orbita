@@ -123,6 +123,82 @@
     "assigned_by": {
       "type": "string",
       "description": "ссылка на вид: account"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "description": "входы поручения: что уже есть и на что опираться — собирает система из сцены"
+    },
+    "expected": {
+      "type": "string",
+      "description": "что должно получиться — условия выхода сцены словами движка"
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "gate",
+              "quality"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ]
+      },
+      "description": "критерии приёмки на момент поручения: условия сцены и блокирующие находки проверки качества; при закрытии сверяются заново"
+    },
+    "closed_over": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "unmet": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "object",
+            "array",
+            "null"
+          ]
+        },
+        "by": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reason",
+        "unmet",
+        "by",
+        "at"
+      ],
+      "description": "закрыто вопреки невыполненным критериям — с причиной исполнителя"
     }
   },
   "required": [

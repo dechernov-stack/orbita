@@ -74,6 +74,8 @@ class V2Router(
     private val decisionRoutes: DecisionRoutes? = null,
     /** Замер прогона до KDP-B (ЗАДАНИЕ-ЗАМЕР); null — сборка без него. */
     private val trialRoutes: TrialRoutes? = null,
+    /** Источники значений (ЗАДАНИЕ-ИСТОЧНИК-РУЧНОГО-ВВОДА); null — сборка без них. */
+    private val sourceRoutes: SourceRoutes? = null,
 ) {
 
     /**
@@ -161,6 +163,7 @@ class V2Router(
             ?: qualityRoutes?.handle(method, path, query, body, actor)
             ?: decisionRoutes?.handle(method, path, query, body, actor)
             ?: trialRoutes?.handle(method, path, query, body, actor)
+            ?: sourceRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**

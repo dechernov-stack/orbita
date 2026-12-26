@@ -967,6 +967,26 @@ kinds:
     required: true
     note: ''
     label: Поручил
+  - name: inputs
+    type: '[{text*:text,ref:str}]'
+    required: false
+    note: 'входы поручения: что уже есть и на что опираться — собирает система из сцены'
+    label: Входы
+  - name: expected
+    type: text
+    required: false
+    note: 'что должно получиться — условия выхода сцены словами движка'
+    label: Ожидаемый результат
+  - name: criteria
+    type: '[{text*:text,source*:enum[gate,quality]}]'
+    required: false
+    note: 'критерии приёмки на момент поручения: условия сцены и блокирующие находки проверки качества; при закрытии сверяются заново'
+    label: Критерии приёмки
+  - name: closed_over
+    type: '{reason*:text,unmet*:[str],by*:str,at*:ts}'
+    required: false
+    note: 'закрыто вопреки невыполненным критериям — с причиной исполнителя'
+    label: Закрыто вопреки критериям
   export: —
   engine: есть
 - n: 27
@@ -4526,10 +4546,94 @@ kinds:
     note: 'question — «что делать дальше»; exit — выход из интерфейса; help — обращение к разработчику; silent — система не назвала причину отказа'
     label: Отметки
   - name: result
-    type: '{active_minutes*:num,gates:[{gate*:str,title:str,at*:ts,minutes*:num}],unchecked_scenes:[str],cost_usd:num,unpriced:int}'
+    type: '{active_minutes*:num,gates:[{gate*:str,title:str,at*:ts,minutes*:num}],unchecked_scenes:[str],cost_usd:num,unpriced:int,sources:{document:int,expert:int,expert_pending:int,assumption:int,none:int}}'
     required: false
     note: 'снимок мер на конце прогона: позднейшие правки проекта его не меняют'
     label: Итог
+  export: —
+  engine: новый
+- n: 295
+  code: basis
+  name: источник значения
+  layer: L2
+  born_in: любая
+  status_model: null
+  fields:
+  - name: target
+    type: str
+    required: true
+    note: 'код записи, у значения которой источник'
+    label: Запись
+  - name: target_kind
+    type: str
+    required: true
+    note: ''
+    label: Вид записи
+  - name: target_version
+    type: int
+    required: true
+    note: 'версия записи, к которой дан источник: правка записи делает его устаревшим'
+    label: Версия записи
+  - name: way
+    type: enum[document,expert,assumption]
+    required: true
+    note: 'document — абзац материала с якорем; expert — слово специалиста, весит после его подтверждения; assumption — объявленное допущение с владельцем и точкой'
+    label: Чем подтверждено
+  - name: material
+    type: ref material
+    required: false
+    note: 'для document'
+    label: Материал
+  - name: anchor
+    type: str
+    required: false
+    note: 'якорь блока канона материала'
+    label: Якорь
+  - name: quote
+    type: text
+    required: false
+    note: 'дословный фрагмент блока: сверяется с каноном'
+    label: Цитата
+  - name: expert
+    type: ref account
+    required: false
+    note: 'для expert: чьё слово'
+    label: Специалист
+  - name: role
+    type: str
+    required: false
+    note: ''
+    label: Роль специалиста
+  - name: statement
+    type: text
+    required: false
+    note: 'слово специалиста — его формулировка'
+    label: Слово специалиста
+  - name: confirmed_at
+    type: ts
+    required: false
+    note: 'специалист подтвердил своё слово; до этого оно не основание'
+    label: Подтверждено
+  - name: owner
+    type: ref account
+    required: false
+    note: 'для assumption: кто отвечает за допущение'
+    label: Владелец допущения
+  - name: confirm_by
+    type: ref gate
+    required: false
+    note: 'к какой точке допущение должно подтвердиться'
+    label: Подтвердить к точке
+  - name: validation
+    type: text
+    required: false
+    note: 'чем подтвердится'
+    label: Чем подтвердится
+  - name: author
+    type: ref account
+    required: true
+    note: ''
+    label: Кто указал
   export: —
   engine: новый
 versioning_rules:
@@ -4765,6 +4869,13 @@ enum_labels:
     running: идёт
     paused: перерыв
     finished: завершён
+  basis.way:
+    document: документ
+    expert: слово специалиста
+    assumption: допущение
+  assignment.criteria.source:
+    gate: условие сцены
+    quality: проверка качества
   trial.marks.kind:
     question: «что делать дальше?»
     exit: выход из интерфейса
