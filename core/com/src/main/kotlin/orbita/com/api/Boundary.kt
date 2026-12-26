@@ -426,6 +426,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
         val мостикМаршруты = orbita.api.internal.BridgeRoutes(
             store, движок, mapper,
             formulation = постановка, programmatics = программатика, models = модели,
+            intake = знания,
         )
         return orbita.api.internal.V2Router(
             store, links, движок, полки, знания, постановка, mapper, волна3, волна4,

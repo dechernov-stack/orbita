@@ -54,7 +54,12 @@ class BridgeRoutes(
      * тест не имеет права зависеть от календаря машины.
      */
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** Приём знаний — следующему шагу: предложения сцены и непрочитанные документы. */
+    private val intake: orbita.knowledge.api.Intake? = null,
 ) {
+
+    /** Один следующий шаг поверх очереди (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть А). */
+    private val следующий = NextStep(store, mapper, intake)
 
     private val закрытие = Regex("/v2/assignments/([A-Za-z0-9_-]+)/done")
 
@@ -65,6 +70,7 @@ class BridgeRoutes(
     fun handle(method: String, path: String, query: Map<String, String>, body: String?, actor: Actor?): V2Router.Ответ? =
         when {
             method == "GET" && path == "/v2/bridge" -> мостик(требуется(query))
+            method == "GET" && path == "/v2/next" -> V2Router.Ответ(200, шаг(требуется(query)))
             method == "GET" && path == "/v2/assignments" -> перечень(требуется(query), query["login"])
             method == "POST" && path == "/v2/assignments" -> поручить(требуется(query), разобрать(body), actor)
             method == "POST" && закрытие.matches(path) ->
@@ -82,6 +88,7 @@ class BridgeRoutes(
         val ответ = mapper.createObjectNode()
         ответ.put("project", проект)
         ответ.set<JsonNode>("route", маршрут(фаза, точка))
+        ответ.set<JsonNode>("next", следующий.of(проект, фаза, точка, дней(точка?.plannedDate), поручения))
         val очередь = очередь(проект, фаза, точка)
         val видимые = ответ.putArray("decide")
         очередь.take(ПОТОЛОК_ОЧЕРЕДИ).forEach { видимые.add(it) }
@@ -99,6 +106,12 @@ class BridgeRoutes(
                 .put("planned_date", т.plannedDate ?: "")
         }
         return V2Router.Ответ(200, ответ)
+    }
+
+    private fun шаг(проект: String): ObjectNode {
+        val фаза = engine.view(проект)
+        val точка = ближайшая(фаза)
+        return следующий.of(проект, фаза, точка, дней(точка?.plannedDate), поручения(проект))
     }
 
     /**
