@@ -4320,6 +4320,159 @@ kinds:
     label: Когда
   export: —
   engine: новый
+- n: 292
+  code: dispute
+  name: диспут на решении
+  layer: L2
+  born_in: 7,8,A4,A5,A6,исследование
+  status_model: null
+  fields:
+  - name: subject
+    type: text
+    required: true
+    note: 'что решаем — словами руководителя проекта (ЗАДАНИЕ-ДИСПУТ-И-DELPHI)'
+    label: Предмет
+  - name: type
+    type: enum[variant,measure,claims,free]
+    required: true
+    note: 'variant — базовый вариант построения (сцена 7): «да» заводит базовую концепцию; claims — сверка ответов разных компаний исследования'
+    label: Вид решения
+  - name: scene
+    type: str
+    required: false
+    note: ''
+    label: Сцена
+  - name: source
+    type: str
+    required: false
+    note: 'откуда диспут: код задачи исследования и номер вопроса, код находки, код записи'
+    label: Откуда
+  - name: options
+    type: '[{key*:str,text*:text,ref:str}] ≥2'
+    required: true
+    note: 'варианты ответа; ref — код записи варианта (constellation_variant для вида variant)'
+    label: Варианты
+  - name: stage
+    type: enum[awaiting_run,awaiting_verdict,accepted,rejected]
+    required: true
+    note: 'ждёт прогона → ждёт ответа руководителя → принято или «нет, потому что…»'
+    label: Стадия
+  - name: positions
+    type: '[{role*:str,option*:str,confidence*:int,arguments*:text}]'
+    required: false
+    note: 'позиции ролей: ставка уверенности 0–100 на одной шкале'
+    label: Позиции
+  - name: conductor
+    type: '{mode*:enum[farthest,critic],roles*:str[],option:str}'
+    required: false
+    note: 'ведущий без модели: слово двум самым далёким ставкам; все согласны — критик берёт другую сторону'
+    label: Ведущий
+  - name: rebuttal
+    type: '[{role*:str,text*:text}]'
+    required: false
+    note: 'ответ выбранных ведущим ролей друг другу'
+    label: Возражения
+  - name: synthesis
+    type: '{recommendation*:str,confidence*:int,summary*:text,dissent:text,signals:str[],rejected:[{option*,reason*}]}'
+    required: false
+    note: 'сводка секретаря: рекомендация, особое мнение, будущие сигналы — что изменит решение'
+    label: Сводка
+  - name: models
+    type: str[]
+    required: false
+    note: 'модели позиций и сводки; разные компании, если стенд их знает'
+    label: Модели
+  - name: verdict_reason
+    type: text
+    required: false
+    note: 'обязательна при «нет»'
+    label: Почему нет
+  - name: choice
+    type: str
+    required: false
+    note: 'вариант, который выбрал руководитель (при «да» — рекомендация)'
+    label: Выбрано
+  - name: decision
+    type: str
+    required: false
+    note: 'код записи решения, которую завёл ответ (базовая концепция)'
+    label: Запись решения
+  - name: author
+    type: ref account
+    required: true
+    note: ''
+    label: Кто завёл
+  - name: decided_by
+    type: ref account
+    required: false
+    note: ''
+    label: Кто решил
+  - name: decided_at
+    type: ts
+    required: false
+    note: ''
+    label: Когда решено
+  export: —
+  engine: новый
+- n: 293
+  code: delphi
+  name: оценка Delphi
+  layer: L2
+  born_in: 10,11,13,A7,A8
+  status_model: null
+  fields:
+  - name: question
+    type: text
+    required: true
+    note: 'что оцениваем: TRL узла, вероятность риска, ROM стоимости'
+    label: Вопрос
+  - name: scale
+    type: enum[trl,score5,number]
+    required: true
+    note: 'trl — 1–9; score5 — 1–5; number — число с единицей'
+    label: Шкала
+  - name: unit
+    type: str
+    required: false
+    note: 'единица для шкалы number'
+    label: Единица
+  - name: target
+    type: str
+    required: false
+    note: 'код записи, в поле которой ляжет итог'
+    label: Запись
+  - name: field
+    type: str
+    required: false
+    note: 'поле записи для итога'
+    label: Поле
+  - name: stage
+    type: enum[open,closed]
+    required: true
+    note: ''
+    label: Стадия
+  - name: rounds
+    type: '[{n*:int,estimates*:[{participant*,ai:bool,value*:number,comment:text}],median:number,q1:number,q3:number,closed_at:ts}]'
+    required: true
+    note: 'раунды: в открытом раунде чужие оценки не видны; после закрытия — медиана, разброс и доводы без имён'
+    label: Раунды
+  - name: result
+    type: number
+    required: false
+    note: 'медиана последнего раунда'
+    label: Итог
+  - name: applied
+    type: bool
+    required: false
+    note: 'итог перенесён в поле записи'
+    label: Перенесено
+  - name: author
+    type: ref account
+    required: true
+    note: ''
+    label: Кто завёл
+  export: —
+  engine: новый
 versioning_rules:
 - правка поля → новая версия объекта (автор, valid_from); старая остаётся
 - правка после baseline → только с basis; помета after_baseline_changed; связи объекта → suspect
@@ -4526,6 +4679,26 @@ field_rules:
   status_labels: метки статусной модели вида — в enum_labels под ключом <вид>.status (requirement.status и т.д.)
   ref_labels: у полей-ссылок на справочники (method_catalog, unit, qos_class) метка значения — имя записи справочника; enum_labels для них не нужен
 enum_labels:
+  dispute.type:
+    variant: базовый вариант
+    measure: числовая мера
+    claims: сверка утверждений
+    free: свободный вопрос
+  dispute.stage:
+    awaiting_run: ждёт прогона
+    awaiting_verdict: ждёт ответа руководителя
+    accepted: принято
+    rejected: не принято
+  dispute.conductor.mode:
+    farthest: две самые далёкие ставки
+    critic: критик за другую сторону
+  delphi.scale:
+    trl: TRL 1–9
+    score5: балл 1–5
+    number: число
+  delphi.stage:
+    open: идёт раунд
+    closed: сошлось
   research_answer.mode:
     live: спросила система
     carried: принёс человек

@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kis.local/schemas/v2/dispute.schema.json",
+  "title": "dispute",
+  "description": "диспут на решении — вид 292 слоя L2. Сцена рождения: 7,8,A4,A5,A6,исследование. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "стабильный внутренний"
+    },
+    "code": {
+      "type": "string",
+      "description": "человеческий, переименуемый"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ссылка на вид: kind"
+    },
+    "area": {
+      "enum": [
+        "library",
+        "project:id"
+      ]
+    },
+    "born_in": {
+      "type": "string",
+      "description": "ссылка на вид: scene проектная область; библиотека — null"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum по статусной модели вида"
+    },
+    "version": {
+      "type": "integer",
+      "description": "битемпорально"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "manual",
+            "package",
+            "service",
+            "shelf",
+            "import",
+            "example"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "description": "ссылка на вид: account"
+        },
+        "source": {
+          "type": "string",
+          "description": "ссылка на сущность"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "author"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "не печатается"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subject": {
+      "type": "string",
+      "description": "что решаем — словами руководителя проекта (ЗАДАНИЕ-ДИСПУТ-И-DELPHI)"
+    },
+    "type": {
+      "enum": [
+        "variant",
+        "measure",
+        "claims",
+        "free"
+      ],
+      "description": "variant — базовый вариант построения (сцена 7): «да» заводит базовую концепцию; claims — сверка ответов разных компаний исследования"
+    },
+    "scene": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "description": "откуда диспут: код задачи исследования и номер вопроса, код находки, код записи"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ]
+      },
+      "description": "варианты ответа; ref — код записи варианта (constellation_variant для вида variant)"
+    },
+    "stage": {
+      "enum": [
+        "awaiting_run",
+        "awaiting_verdict",
+        "accepted",
+        "rejected"
+      ],
+      "description": "ждёт прогона → ждёт ответа руководителя → принято или «нет, потому что…»"
+    },
+    "positions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "option": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "integer"
+          },
+          "arguments": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "option",
+          "confidence",
+          "arguments"
+        ]
+      },
+      "description": "позиции ролей: ставка уверенности 0–100 на одной шкале"
+    },
+    "conductor": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "farthest",
+            "critic"
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "option": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "roles"
+      ],
+      "description": "ведущий без модели: слово двум самым далёким ставкам; все согласны — критик берёт другую сторону"
+    },
+    "rebuttal": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text"
+        ]
+      },
+      "description": "ответ выбранных ведущим ролей друг другу"
+    },
+    "synthesis": {
+      "type": "object",
+      "properties": {
+        "recommendation": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "integer"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "dissent": {
+          "type": "string"
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "option": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "object",
+                  "array",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "object",
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "option",
+              "reason"
+            ]
+          }
+        }
+      },
+      "required": [
+        "recommendation",
+        "confidence",
+        "summary"
+      ],
+      "description": "сводка секретаря: рекомендация, особое мнение, будущие сигналы — что изменит решение"
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "модели позиций и сводки; разные компании, если стенд их знает"
+    },
+    "verdict_reason": {
+      "type": "string",
+      "description": "обязательна при «нет»"
+    },
+    "choice": {
+      "type": "string",
+      "description": "вариант, который выбрал руководитель (при «да» — рекомендация)"
+    },
+    "decision": {
+      "type": "string",
+      "description": "код записи решения, которую завёл ответ (базовая концепция)"
+    },
+    "author": {
+      "type": "string",
+      "description": "ссылка на вид: account"
+    },
+    "decided_by": {
+      "type": "string",
+      "description": "ссылка на вид: account"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "kind",
+    "area",
+    "born_in",
+    "status",
+    "version",
+    "provenance",
+    "created_at",
+    "updated_at",
+    "subject",
+    "type",
+    "options",
+    "stage",
+    "author"
+  ]
+}
