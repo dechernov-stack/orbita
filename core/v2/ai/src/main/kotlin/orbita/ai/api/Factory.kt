@@ -196,6 +196,14 @@ object AiFactory {
         return orbita.ai.internal.ProjectBudget(store, цены, orbita.ai.internal.BudgetConfig.fromEnv(defaultModel()), mapper)
     }
 
+    /** Проверка качества шага: правила сцен и роли-линзы через службу вызовов. */
+    fun quality(
+        store: EntityStore,
+        links: orbita.kernel.api.LinkRegistry?,
+        service: AiService?,
+        mapper: ObjectMapper = ObjectMapper(),
+    ): Quality = orbita.ai.internal.SceneQuality(store, links, service, mapper)
+
     fun service(
         store: EntityStore,
         transport: Transport = transport(),
