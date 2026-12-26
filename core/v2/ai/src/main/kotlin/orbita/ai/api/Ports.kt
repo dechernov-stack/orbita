@@ -758,3 +758,74 @@ interface Quality {
     /** Проход ролей-линз одним живым вызовом (бюджет, журнал, кэш по содержимому). */
     fun runLenses(project: String, scene: String, by: String): QualityView
 }
+
+// ——— Совместное исследование (ЗАДАНИЕ-СОВМЕСТНОЕ-ИССЛЕДОВАНИЕ) ———
+
+/** Покрытие вопроса одним ответом: утверждений, со ссылкой, «не найдено». */
+data class AnswerCoverage(val q: Int, val claims: Int, val sourced: Int, val notFound: Boolean)
+
+/** Ответ исполнителя: кто, какой компании, как получен, что покрыл. */
+data class JointAnswer(
+    val code: String,
+    val executor: String,
+    val company: String,
+    val mode: String,
+    val model: String?,
+    val material: String,
+    val coverage: List<AnswerCoverage>,
+    val sourcedTotal: Int,
+    val at: String,
+)
+
+/** Вопрос задачи и его покрытие всеми ответами. */
+data class QuestionCover(
+    val index: Int,
+    val text: String,
+    /** Компании, давшие утверждения со ссылкой. */
+    val companies: List<String>,
+    /** Компании, ответившие «не найдено». */
+    val notFoundBy: List<String>,
+    /** Покрыт: утверждения со ссылкой от двух разных компаний. */
+    val covered: Boolean,
+)
+
+/**
+ * Состояние совместного исследования задачи и сигнал «хватит» (метод
+ * foresight, `prep/assess.py`): покрыто не меньше 80 % вопросов и последний
+ * ответ дал меньше 15 % утверждений со ссылкой — база перестала расти (или
+ * покрыто всё). Решает человек, сигнал считает сервер.
+ */
+data class JointView(
+    val task: String,
+    val questions: List<QuestionCover>,
+    val answers: List<JointAnswer>,
+    val coveredShare: Double,
+    /** Доля утверждений со ссылкой, которую принёс последний ответ; null — ответов нет. */
+    val lastGrowth: Double?,
+    val enough: Boolean,
+    /** Сигнал словами. */
+    val signal: String,
+    /** Что делать дальше — словами: кого спросить и о чём. */
+    val next: List<String>,
+    /** Модели, которые система может спросить сама (`ORBITA_AI_RESEARCH_MODELS`). */
+    val models: List<String>,
+)
+
+interface JointResearch {
+    fun view(project: String, task: String): JointView
+
+    /** Промпт задачи с контрактом ответа: разделы `## Q-N`, маркеры `[N]`, раздел «Источники». */
+    fun prompt(project: String, task: String): String
+
+    /** Ответ, принесённый человеком (ассистент в чате, Deep Research, специалист). */
+    fun carried(project: String, task: String, executor: String, company: String, text: String, author: String): JointView
+
+    /** Система спрашивает модель сама: живой вызов через службу вызовов (бюджет, журнал, кэш). */
+    fun run(project: String, task: String, model: String, author: String): JointView
+
+    /**
+     * Вопрос проверки качества — в исследование: задача по сцене с этим
+     * вопросом (класс — ведущий класс сцены).
+     */
+    fun fromQuality(project: String, scene: String, questions: List<String>, author: String): String
+}
