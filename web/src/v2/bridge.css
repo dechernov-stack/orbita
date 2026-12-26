@@ -22,3 +22,7 @@
 .v2-step__line { color: var(--ink, inherit); margin: 2px 0; }
 .v2-step__act { margin: var(--pad-m) 0; }
 .v2-step__also { border-top: 1px solid var(--graphite); padding-top: var(--pad-s, 4px); color: var(--muted); }
+
+/* Качество шагов — вердикт сцены строкой, находки ниже (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА). */
+.v2-quality { padding: 6px 0; border-bottom: 1px solid var(--graphite); }
+.v2-quality__row { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: var(--pad-m); align-items: baseline; padding: 2px 0; }
