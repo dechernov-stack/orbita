@@ -426,11 +426,15 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
         // Мостик ведущего и рабочий лист специалиста (шип 2, экран 6): очередь
         // решений, блокирующие точки, команда и сигналы — из уже сосчитанного
         // движком, программатикой, моделями и постановкой.
+        // Проверка качества шага: правила сцен бесплатно, роли-линзы — живым
+        // вызовом через ту же службу (бюджет, журнал, кэш).
+        val проверкаКачества = orbita.ai.api.AiFactory.quality(store, links, служба, mapper)
         val мостикМаршруты = orbita.api.internal.BridgeRoutes(
             store, движок, mapper,
             formulation = постановка, programmatics = программатика, models = модели,
             intake = знания,
             budget = бюджетВызовов,
+            quality = проверкаКачества,
         )
         return orbita.api.internal.V2Router(
             store, links, движок, полки, знания, постановка, mapper, волна3, волна4,
@@ -438,6 +442,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             синтезМаршруты, сверкаМаршруты, исследованиеМаршруты, проверкаМаршруты,
             bridgeRoutes = мостикМаршруты,
             budgetRoutes = orbita.api.internal.BudgetRoutes(бюджетВызовов, mapper, orbita.ai.api.AiFactory.provider()),
+            qualityRoutes = orbita.api.internal.QualityRoutes(проверкаКачества, движок, mapper),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),
             jobs = очередьРазбора,

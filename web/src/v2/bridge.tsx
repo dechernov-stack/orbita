@@ -9,7 +9,7 @@
 // блокирующих считает сервер — здесь они только названы словами.
 import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
-import { мостикApi, type Блокер, type Куда, type Мостик } from './bridge.api'
+import { мостикApi, type Блокер, type КачествоСцены, type Куда, type Мостик } from './bridge.api'
 import { Маркер } from './markers'
 import { useАвтор } from './research'
 
@@ -27,10 +27,23 @@ export function BridgeScreen({ project, onGo }: {
   const [поручаем, setПоручаем] = useState<Блокер | null>(null)
   const [автор] = useАвтор()
 
+  const [качество, setКачество] = useState<КачествоСцены[]>([])
+  const [проверяю, setПроверяю] = useState<string | null>(null)
+  const [отказРолей, setОтказРолей] = useState<string | null>(null)
   const перечитать = useCallback(() => {
     if (!project) return
     мостикApi.мостик(project).then(setВид).catch((e) => setОтказ(String(e.message ?? e)))
+    мостикApi.качество(project).then((к) => setКачество(к.scenes)).catch(() => setКачество([]))
   }, [project])
+  const проверитьРолями = (сцена: string) => {
+    if (!project) return
+    setПроверяю(сцена)
+    setОтказРолей(null)
+    мостикApi.роли(project, сцена, автор || 'руководитель проекта')
+      .then(() => перечитать())
+      .catch((e) => setОтказРолей(String(e.message ?? e)))
+      .finally(() => setПроверяю(null))
+  }
   useEffect(перечитать, [перечитать])
   useEffect(() => {
     fetch('/api/auth/users').then((r) => (r.ok ? r.json() : { users: [] }))
@@ -116,6 +129,36 @@ export function BridgeScreen({ project, onGo }: {
           </div>
         )}
       </div>
+
+      {/* 1б · Качество шагов: правила сцены всегда, роли-линзы — по кнопке (живой вызов). */}
+      {качество.length > 0 && (
+        <div className="v2-panel" data-why="почему-нельзя">
+          <h3>Качество шагов</h3>
+          {отказРолей && <div className="v2-locked">{отказРолей}</div>}
+          {качество.map((к) => (
+            <div key={к.scene} className="v2-quality">
+              <div className="v2-quality__head">
+                <b>{к.scene} · {к.scene_title}</b>{' '}
+                <span className={к.verdict === 'rework' ? 'v2-bad' : к.verdict === 'enough' ? 'v2-ok' : 'v2-empty__why'}>{к.words}</span>{' '}
+                {к.verdict !== 'none' && (
+                  <button type="button" className="v2-link" disabled={проверяю !== null}
+                    title={`роли смотрят сцену своей линзой: ${к.lenses.join(', ')}; живой вызов ИИ идёт через бюджет`}
+                    onClick={() => проверитьРолями(к.scene)}>
+                    {проверяю === к.scene ? 'роли читают…' : к.lens_check ? (к.lens_stale ? 'проверить ролями снова (содержимое изменилось)' : 'проверить ролями снова') : 'проверить ролями'}
+                  </button>
+                )}
+              </div>
+              {к.findings.map((н, i) => (
+                <div key={i} className="v2-quality__row">
+                  <span className={н.severity === 'blocking' ? 'v2-bad' : 'v2-empty__why'}>{н.severity === 'blocking' ? 'держит' : 'совет'}</span>
+                  <span>{н.text}{н.question ? ` — вопрос для исследования: ${н.question}` : ''}</span>
+                  <span className="v2-empty__why">{н.source === 'lens' ? (н.lens ?? 'роли') : 'правило'}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* 2 · Решить: очередь, каждая строка — один клик в место решения. */}
       <div className="v2-panel" data-why="работа">

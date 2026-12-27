@@ -58,10 +58,12 @@ class BridgeRoutes(
     private val intake: orbita.knowledge.api.Intake? = null,
     /** Бюджет вызовов — строкой мостика; null — строки нет. */
     private val budget: orbita.ai.api.Budget? = null,
+    /** Проверка качества — следующему шагу. */
+    private val quality: orbita.ai.api.Quality? = null,
 ) {
 
     /** Один следующий шаг поверх очереди (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть А). */
-    private val следующий = NextStep(store, mapper, intake)
+    private val следующий = NextStep(store, mapper, intake, quality = quality)
 
     private val закрытие = Regex("/v2/assignments/([A-Za-z0-9_-]+)/done")
 

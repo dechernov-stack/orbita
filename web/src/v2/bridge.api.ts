@@ -109,6 +109,32 @@ export interface МояРабота {
   note: string
 }
 
+/** Находка проверки качества: что не так, держит ли и откуда (правила · роли). */
+export interface Находка {
+  kind: string
+  severity: 'blocking' | 'advice'
+  text: string
+  source: 'rules' | 'lens'
+  target?: string
+  lens?: string
+  question?: string
+}
+
+/** Вердикт сцены: правила свежие всегда, роли — последний проход. */
+export interface КачествоСцены {
+  scene: string
+  scene_title: string
+  verdict: 'enough' | 'rework' | 'none'
+  /** Вердикт словами сервера. */
+  words: string
+  lens_check: string
+  lens_at: string
+  /** Содержимое сцены изменилось после прохода ролей. */
+  lens_stale: boolean
+  lenses: string[]
+  findings: Находка[]
+}
+
 export const мостикApi = {
   мостик: (project: string) => вызов<Мостик>(`/bridge?project=${encodeURIComponent(project)}`),
 
@@ -121,6 +147,14 @@ export const мостикApi = {
   ) =>
     вызов<Поручение>(`/assignments?project=${encodeURIComponent(project)}`,
       { method: 'POST', body: JSON.stringify(тело) }),
+
+  качество: (project: string) =>
+    вызов<{ project: string; scenes: КачествоСцены[] }>(`/quality?project=${encodeURIComponent(project)}`),
+
+  /** Проход ролей-линз: живой вызов, идёт через бюджет (после 80 % — с подтверждением). */
+  роли: (project: string, scene: string, author: string) =>
+    вызов<КачествоСцены>(`/quality/lens?project=${encodeURIComponent(project)}&scene=${encodeURIComponent(scene)}`,
+      { method: 'POST', body: JSON.stringify({ author }) }),
 
   завершить: (project: string, code: string) =>
     вызов<Поручение>(`/assignments/${encodeURIComponent(code)}/done?project=${encodeURIComponent(project)}`,

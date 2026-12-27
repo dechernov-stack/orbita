@@ -706,3 +706,55 @@ interface Budget {
     /** Стоимость состоявшегося вызова: названная провайдером либо по ценам; источник — вторым. */
     fun cost(answer: Answer): Pair<Double?, String>
 }
+
+// ——— Проверка качества шага (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА) ———
+
+/**
+ * Находка проверки: что не так, насколько держит и чем закрывается.
+ *
+ * @property kind completeness · basis · contradiction · other_view · maturity
+ * @property severity blocking — держит вердикт «доработать»; advice — совет
+ * @property source rules — правила сцены (бесплатно); lens — роли-линзы (живой вызов)
+ * @property question вопрос для исследования, если находку закрывает исследование
+ */
+data class QualityFinding(
+    val kind: String,
+    val severity: String,
+    val text: String,
+    val source: String,
+    val target: String? = null,
+    val lens: String? = null,
+    val question: String? = null,
+)
+
+/**
+ * Вердикт сцены: правила — всегда свежие; роли — последний запуск и признак,
+ * что содержимое сцены с тех пор изменилось.
+ */
+data class QualityView(
+    val scene: String,
+    /** enough · rework · none (сцене нечего проверять: её содержимого ещё нет). */
+    val verdict: String,
+    val findings: List<QualityFinding>,
+    /** Код записи последнего прохода ролей; null — роли не запускались. */
+    val lensCheck: String?,
+    val lensAt: String?,
+    /** Содержимое сцены изменилось после прохода ролей. */
+    val lensStale: Boolean,
+    /** Какие роли смотрят эту сцену — именами. */
+    val lenses: List<String>,
+)
+
+interface Quality {
+    /** Сцены, для которых есть правила и роли. */
+    fun scenes(): List<String>
+
+    /** Находки правил сцены — без модели, мгновенно. */
+    fun rules(project: String, scene: String): List<QualityFinding>
+
+    /** Вердикт сцены: правила плюс последний проход ролей. */
+    fun view(project: String, scene: String): QualityView
+
+    /** Проход ролей-линз одним живым вызовом (бюджет, журнал, кэш по содержимому). */
+    fun runLenses(project: String, scene: String, by: String): QualityView
+}
