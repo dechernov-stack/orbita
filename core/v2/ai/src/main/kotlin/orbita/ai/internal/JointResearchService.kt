@@ -75,6 +75,17 @@ class JointResearchService(
         private val МАРКЕР = Regex("""\[\^?(\d+)\^?]|\((?:Source|Источник)\s*(\d+)\)""")
         private val СНОСКА = Regex("""(?m)^\s*(?:\[\^?(\d+)\^?]:?|(\d+)[.)])\s+(\S.*)$""")
         private val НЕ_НАЙДЕНО = Regex("""(?iu)не найдено|не нашл|нет данных в открытых|not found|no (?:public )?(?:data|information) found""")
+
+        /** Раздел ответа о вопросе `номер` — без заголовка, сносок и раздела «Источники»; null — раздела нет. */
+        fun раздел(текст: String, номер: Int): String? {
+            val тело = текст.substring(0, ЗАГОЛОВОК_ИСТОЧНИКОВ.find(текст)?.range?.first ?: текст.length)
+            val заголовки = ЗАГОЛОВОК_ВОПРОСА.findAll(тело).toList()
+            val i = заголовки.indexOfFirst { it.groupValues[1].toIntOrNull() == номер }
+            if (i < 0) return null
+            return тело.substring(заголовки[i].range.last + 1, заголовки.getOrNull(i + 1)?.range?.first ?: тело.length)
+                // Сноски «[^N^]: адрес» внутри текста (Kimi) — источники, а не утверждения.
+                .lines().filterNot { Regex("""^\s*\[\^?\d+\^?]:\s*\S""").containsMatchIn(it) }.joinToString("\n").trim()
+        }
     }
 
     // ——— промпт ——————————————————————————————————————————————————————

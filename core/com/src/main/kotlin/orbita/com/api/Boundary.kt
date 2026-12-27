@@ -446,6 +446,13 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             jointResearchRoutes = orbita.api.internal.JointResearchRoutes(
                 store, orbita.ai.api.AiFactory.jointResearch(store, links, исследование, знания, служба, mapper), mapper,
             ),
+            // Диспут и Delphi на решениях: позиции ролей и сводка, оценки
+            // раундами — живые вызовы через ту же службу (бюджет, журнал, кэш).
+            decisionRoutes = orbita.api.internal.DecisionRoutes(
+                orbita.ai.api.AiFactory.disputes(store, служба, mapper),
+                orbita.ai.api.AiFactory.delphi(store, служба, mapper),
+                mapper,
+            ),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),
             jobs = очередьРазбора,

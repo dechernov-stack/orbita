@@ -13,15 +13,22 @@ import { мостикApi, type Блокер, type КачествоСцены, ty
 import { Маркер } from './markers'
 import { совместноеApi } from './joint.api'
 import { useАвтор } from './research'
+import { DecisionsPanel } from './decisions'
 
 /** Учётки проекта — пикеру исполнителя у кнопки «Поручить». */
 type Учётка = { login: string; display_name: string }
 
-export function BridgeScreen({ project, onGo }: {
+export function BridgeScreen({ project, onGo: уйти }: {
   project: string | null
   /** Уйти в место решения: раздел, сцена, код записи. */
   onGo: (куда: Куда) => void
 }) {
+  // Решение на самом мостике (диспут, оценка): не уходить, а показать его карточку.
+  const [фокус, setФокус] = useState<string | null>(null)
+  const onGo = (куда: Куда) => {
+    if (куда.section === 'bridge') setФокус(куда.code ?? 'v2-decisions')
+    else уйти(куда)
+  }
   const [вид, setВид] = useState<Мостик | null>(null)
   const [учётки, setУчётки] = useState<Учётка[]>([])
   const [отказ, setОтказ] = useState<string | null>(null)
@@ -176,6 +183,9 @@ export function BridgeScreen({ project, onGo }: {
           ))}
         </div>
       )}
+
+      {/* 1в · Решения: диспут на выборе и оценки специалистов раундами. */}
+      <DecisionsPanel project={project} автор={автор} фокус={фокус} />
 
       {/* 2 · Решить: очередь, каждая строка — один клик в место решения. */}
       <div className="v2-panel" data-why="работа">

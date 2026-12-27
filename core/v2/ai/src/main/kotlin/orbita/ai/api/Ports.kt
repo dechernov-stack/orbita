@@ -829,3 +829,129 @@ interface JointResearch {
      */
     fun fromQuality(project: String, scene: String, questions: List<String>, author: String): String
 }
+
+// ——— Диспут и Delphi на решениях (ЗАДАНИЕ-ДИСПУТ-И-DELPHI) ———
+
+data class DisputeOption(val key: String, val text: String, val ref: String? = null)
+
+/** Позиция роли: вариант и ставка уверенности 0–100 на одной шкале. */
+data class DisputePosition(val role: String, val roleName: String, val option: String, val confidence: Int, val arguments: String)
+
+/**
+ * Диспут: позиции ролей → ведущий без модели (слово двум самым далёким
+ * ставкам; все согласны — критик берёт другую сторону) → возражения и сводка
+ * секретаря → ответ руководителя «да» или «нет, потому что…».
+ */
+data class DisputeView(
+    val code: String,
+    val subject: String,
+    /** variant · measure · claims · free. */
+    val type: String,
+    val scene: String?,
+    val source: String?,
+    val options: List<DisputeOption>,
+    /** awaiting_run · awaiting_verdict · accepted · rejected. */
+    val stage: String,
+    val positions: List<DisputePosition>,
+    /** farthest · critic; null — прогона не было. */
+    val conductorMode: String?,
+    val conductorRoles: List<String>,
+    /** Сторона, которую ведущий отдал критику. */
+    val conductorOption: String?,
+    val rebuttal: List<Pair<String, String>>,
+    val recommendation: String?,
+    val confidence: Int?,
+    val summary: String?,
+    val dissent: String?,
+    val signals: List<String>,
+    /** Отклонённые варианты и причины — из сводки. */
+    val rejected: Map<String, String>,
+    val models: List<String>,
+    val choice: String?,
+    val verdictReason: String?,
+    /** Код записи решения, которую завёл ответ (базовая концепция). */
+    val decision: String?,
+    val author: String,
+    val decidedBy: String?,
+    val decidedAt: String?,
+)
+
+interface Disputes {
+    fun list(project: String): List<DisputeView>
+    fun view(project: String, code: String): DisputeView
+
+    /** Завести диспут по своему вопросу: не меньше двух вариантов. Модель не зовётся. */
+    fun open(
+        project: String, subject: String, type: String, options: List<DisputeOption>,
+        scene: String?, source: String?, author: String,
+    ): DisputeView
+
+    /** Выбор базового варианта сцены 7: варианты — рабочие варианты построения. */
+    fun fromVariants(project: String, author: String): DisputeView
+
+    /** Сверка ответов разных компаний на вопрос совместного исследования. */
+    fun fromJoint(project: String, task: String, question: Int, author: String): DisputeView
+
+    /** Прогон: позиции ролей и сводка — два живых вызова через службу вызовов (бюджет, журнал, кэш). */
+    fun run(project: String, code: String, author: String): DisputeView
+
+    /**
+     * Ответ руководителя. «Да» — принять рекомендацию; «нет» — только с
+     * причиной, можно назвать свой вариант. У вида variant ответ заводит
+     * базовую концепцию с отклонёнными и их причинами.
+     */
+    fun decide(project: String, code: String, accept: Boolean, reason: String?, choice: String?, author: String): DisputeView
+
+    /** null — диспут по базовому варианту завести можно; иначе причина словами. */
+    fun variantRefusal(project: String): String?
+}
+
+/** Раунд Delphi: в открытом виден только счёт; после закрытия — медиана, разброс, доводы без имён. */
+data class DelphiRound(
+    val n: Int,
+    val count: Int,
+    val aiCount: Int,
+    val closed: Boolean,
+    val median: Double?,
+    val q1: Double?,
+    val q3: Double?,
+    val values: List<Double>,
+    val comments: List<String>,
+)
+
+data class DelphiView(
+    val code: String,
+    val question: String,
+    /** trl · score5 · number. */
+    val scale: String,
+    val unit: String?,
+    val target: String?,
+    val field: String?,
+    /** open · closed. */
+    val stage: String,
+    val rounds: List<DelphiRound>,
+    val result: Double?,
+    val applied: Boolean,
+    /** Оценка смотрящего в открытом раунде; null — ещё не оценил. */
+    val mine: Double?,
+    /** Что дальше — словами. */
+    val next: String,
+)
+
+interface Delphi {
+    fun list(project: String, viewer: String): List<DelphiView>
+    fun view(project: String, code: String, viewer: String): DelphiView
+    fun open(project: String, question: String, scale: String, unit: String?, target: String?, field: String?, author: String): DelphiView
+
+    /** Оценка участника в открытом раунде; повтор заменяет прежнюю. */
+    fun estimate(project: String, code: String, participant: String, value: Double, comment: String?): DelphiView
+
+    /** Оценки ролей ИИ в открытом раунде — один живой вызов; помечены «ИИ». */
+    fun lenses(project: String, code: String, author: String): DelphiView
+
+    /** Закрыть раунд: медиана и разброс; сошлось или третий раунд — итог, иначе следующий раунд. */
+    fun close(project: String, code: String, author: String): DelphiView
+
+    /** Перенести итог в поле записи. */
+    fun apply(project: String, code: String, author: String): DelphiView
+}

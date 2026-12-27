@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
 import { совместноеApi, type Совместное } from './joint.api'
+import { решенияApi } from './decisions.api'
 
 export function JointPanel({ project, task, автор, onChanged }: {
   project: string
@@ -20,6 +21,7 @@ export function JointPanel({ project, task, автор, onChanged }: {
   const [исполнитель, setИсполнитель] = useState('')
   const [компания, setКомпания] = useState('')
   const [текст, setТекст] = useState('')
+  const [сверка, setСверка] = useState<string | null>(null)
 
   const перечитать = useCallback(() => {
     совместноеApi.вид(project, task).then(setВид).catch((e) => setОтказ(String(e.message ?? e)))
@@ -34,6 +36,17 @@ export function JointPanel({ project, task, автор, onChanged }: {
       .finally(() => setЗанято(false))
   }
   const безАвтора = !автор.trim()
+  // Две компании ответили на вопрос — их утверждения сверяет диспут: роли
+  // займут позиции, секретарь сведёт, решение — на мостике.
+  const сверить = (номер: number) => {
+    setЗанято(true)
+    setОтказ(null)
+    решенияApi.изИсследования(project, task, номер, автор)
+      .then((д) => решенияApi.провести(project, д.code, автор))
+      .then((д) => setСверка(`${д.code}: ${д.words} — ответ на мостике, панель «Решения»`))
+      .catch((e) => setОтказ(String(e.message ?? e)))
+      .finally(() => setЗанято(false))
+  }
 
   return (
     <div className="v2-joint" data-why="работа">
@@ -53,13 +66,24 @@ export function JointPanel({ project, task, автор, onChanged }: {
               {вид.questions.map((в) => (
                 <tr key={в.q}>
                   <td><b>Q-{в.q}</b> {в.text}</td>
-                  <td className={в.covered ? 'v2-ok' : ''}>{в.companies.join(', ') || '—'}</td>
+                  <td className={в.covered ? 'v2-ok' : ''}>
+                    {в.companies.join(', ') || '—'}
+                    {в.covered && (
+                      <>
+                        {' '}
+                        <button type="button" className="v2-link" disabled={занято || безАвтора}
+                          title="сверить утверждения компаний: диспут ролей, два живых вызова ИИ через бюджет"
+                          onClick={() => сверить(в.q)}>сверить</button>
+                      </>
+                    )}
+                  </td>
                   <td>{в.not_found_by.join(', ') || '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
+          {сверка && <div className="v2-ok">{сверка}</div>}
           {вид.answers.length > 0 && (
             <div className="v2-empty__why">
               Ответы: {вид.answers.map((о) => `${о.executor} (${о.company}${о.mode === 'live' ? ', спросила система' : ''}) — со ссылкой ${о.sourced_total}`).join(' · ')}

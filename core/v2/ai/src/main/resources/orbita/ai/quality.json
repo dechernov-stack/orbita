@@ -1,5 +1,5 @@
 {
-  "about": "Проверка качества шага (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА): ожидания сцен и роли-линзы. Правила считает SceneQuality.kt, здесь — только данные. Линзы — по карте маршрута (КАРТА-МАРШРУТА-ДО-KDP-B, совместное исследование), заимствование метода foresight.",
+  "about": "Проверка качества шага (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА): ожидания сцен и роли-линзы. Правила считает SceneQuality.kt, здесь — только данные. Линзы — по карте маршрута (КАРТА-МАРШРУТА-ДО-KDP-B, совместное исследование), заимствование метода foresight. Роли диспута (disputes) и оценок Delphi (delphi) — по виду решения (ЗАДАНИЕ-ДИСПУТ-И-DELPHI).",
   "scenes": {
     "2": {
       "kinds": ["intent"],
@@ -16,6 +16,13 @@
       "lenses": ["orbits", "platform", "economics", "critic", "architect"]
     }
   },
+  "disputes": {
+    "variant": ["orbits", "platform", "ground", "production", "economics", "critic", "architect"],
+    "measure": ["platform", "economics", "regulation", "critic", "architect"],
+    "claims": ["regulation", "economics", "critic", "architect"],
+    "free": ["customer", "economics", "critic", "architect"]
+  },
+  "delphi": ["platform", "production", "economics", "critic", "architect"],
   "lenses": {
     "customer": { "name": "заказчик и пользователи", "lens": "кто платит и кто пользуется результатом; чьи интересы не названы; что пользователь сочтёт провалом" },
     "orbits": { "name": "орбиты и баллистика", "lens": "достижимы ли показатели с орбит класса миссии: покрытие, периодичность, время на связи, срок существования" },
