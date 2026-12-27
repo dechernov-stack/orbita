@@ -429,17 +429,30 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
         // Проверка качества шага: правила сцен бесплатно, роли-линзы — живым
         // вызовом через ту же службу (бюджет, журнал, кэш).
         val проверкаКачества = orbita.ai.api.AiFactory.quality(store, links, служба, mapper)
+        val источники = orbita.api.internal.SourceRoutes(
+            store, links,
+            канон = { p, м -> runCatching { знания.canon(p, м) }.getOrNull()?.takeIf { it.isNotEmpty() }?.associate { it.anchor to it.text } },
+            mapper = mapper,
+        )
+        // Помощники на шагах (пункт 3 карты): срез и сводка — машиной, предложения —
+        // одним вызовом службы; принятие идёт ручной формой волны 4 (те же
+        // проверки), принятому — объявленное допущение реестра источников.
+        val помощники = orbita.api.internal.StepHelpers(
+            store, служба, бюджетВызовов, mapper,
+            форма = { метод, путь, p, тело -> волна4.handle(метод, путь, mapOf("project" to p), тело) },
+            допущение = { p, запись, владелец, точка, чем ->
+                val тело = mapper.createObjectNode().put("target", запись).put("way", "assumption")
+                    .put("owner", владелец).put("confirm_by", точка).put("validation", чем).put("author", владелец)
+                источники.handle("POST", "/v2/sources", mapOf("project" to p), тело.toString(), null)
+            },
+        )
         val мостикМаршруты = orbita.api.internal.BridgeRoutes(
             store, движок, mapper,
             formulation = постановка, programmatics = программатика, models = модели,
             intake = знания,
             budget = бюджетВызовов,
             quality = проверкаКачества,
-        )
-        val источники = orbita.api.internal.SourceRoutes(
-            store, links,
-            канон = { p, м -> runCatching { знания.canon(p, м) }.getOrNull()?.takeIf { it.isNotEmpty() }?.associate { it.anchor to it.text } },
-            mapper = mapper,
+            helpers = { p, сцена -> помощники.forScene(p, сцена) },
         )
         return orbita.api.internal.V2Router(
             store, links, движок, полки, знания, постановка, mapper, волна3, волна4,
@@ -461,6 +474,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             // Источники значений (пункт 5 карты): документ проверяется по канону
             // материала — якорь и цитата должны быть в тексте блока.
             sourceRoutes = источники,
+            helperRoutes = orbita.api.internal.HelperRoutes(помощники, mapper),
             // Замер (пункт 8 карты): маршрут — сцены и точки шаблонов обеих
             // фаз, время до точки — по решениям точек, расход — по бюджету.
             trialRoutes = orbita.api.internal.TrialRoutes(

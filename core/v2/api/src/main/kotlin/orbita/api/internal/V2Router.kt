@@ -76,6 +76,8 @@ class V2Router(
     private val trialRoutes: TrialRoutes? = null,
     /** Источники значений (ЗАДАНИЕ-ИСТОЧНИК-РУЧНОГО-ВВОДА); null — сборка без них. */
     private val sourceRoutes: SourceRoutes? = null,
+    /** Помощники на шагах (ЗАДАНИЕ-ПОМОЩНИКИ-НА-ШАГАХ); null — сборка без них. */
+    private val helperRoutes: HelperRoutes? = null,
 ) {
 
     /**
@@ -164,6 +166,7 @@ class V2Router(
             ?: decisionRoutes?.handle(method, path, query, body, actor)
             ?: trialRoutes?.handle(method, path, query, body, actor)
             ?: sourceRoutes?.handle(method, path, query, body, actor)
+            ?: helperRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**
