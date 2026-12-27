@@ -39,3 +39,7 @@
 .v2-decision__voice td { font-weight: 600; }
 .v2-decision__synthesis { display: grid; gap: 2px; }
 .v2-decision__new summary { cursor: pointer; }
+/* Замер прогона: полоса под шапкой, пока прогон идёт. */
+.v2-trial { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pad-s); padding: var(--pad-s) 16px; border-bottom: 1px solid var(--line); }
+.v2-trial__mark { display: inline-flex; flex-wrap: wrap; gap: var(--pad-s); align-items: center; }
+.v2-trial__panel summary { cursor: pointer; }

@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kis.local/schemas/v2/trial.schema.json",
+  "title": "trial",
+  "description": "прогон замера — вид 294 слоя L2. Сцена рождения: 1. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "стабильный внутренний"
+    },
+    "code": {
+      "type": "string",
+      "description": "человеческий, переименуемый"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ссылка на вид: kind"
+    },
+    "area": {
+      "enum": [
+        "library",
+        "project:id"
+      ]
+    },
+    "born_in": {
+      "type": "string",
+      "description": "ссылка на вид: scene проектная область; библиотека — null"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum по статусной модели вида"
+    },
+    "version": {
+      "type": "integer",
+      "description": "битемпорально"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "manual",
+            "package",
+            "service",
+            "shelf",
+            "import",
+            "example"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "description": "ссылка на вид: account"
+        },
+        "source": {
+          "type": "string",
+          "description": "ссылка на сущность"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "author"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "не печатается"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "path": {
+      "enum": [
+        "current",
+        "guided"
+      ],
+      "description": "current — нынешним путём (режим эксперта, без ведения); guided — с ведением (мостик, следующий шаг, проверка, диспут)"
+    },
+    "mission": {
+      "type": "string",
+      "description": "одна и та же миссия в обоих прогонах — иначе время не сравнить"
+    },
+    "tester": {
+      "type": "string",
+      "description": "руководитель проекта, не участвовавший в разработке системы"
+    },
+    "observer": {
+      "type": "string",
+      "description": "ссылка на вид: account ведущий испытаний: заводит замер и ставит отметки"
+    },
+    "stage": {
+      "enum": [
+        "running",
+        "paused",
+        "finished"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "время создания проекта: мера цели — от создания проекта до KDP-B"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "pauses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from"
+        ]
+      },
+      "description": "перерывы: время в паузе из меры вычитается"
+    },
+    "marks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "enum": [
+              "question",
+              "exit",
+              "help",
+              "silent",
+              "note"
+            ]
+          },
+          "scene": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "by"
+        ]
+      },
+      "description": "question — «что делать дальше»; exit — выход из интерфейса; help — обращение к разработчику; silent — система не назвала причину отказа"
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "active_minutes": {
+          "type": "number"
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "gate": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "minutes": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "gate",
+              "at",
+              "minutes"
+            ]
+          }
+        },
+        "unchecked_scenes": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "object",
+            "array",
+            "null"
+          ]
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "unpriced": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "active_minutes"
+      ],
+      "description": "снимок мер на конце прогона: позднейшие правки проекта его не меняют"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "kind",
+    "area",
+    "born_in",
+    "status",
+    "version",
+    "provenance",
+    "created_at",
+    "updated_at",
+    "path",
+    "mission",
+    "tester",
+    "observer",
+    "stage",
+    "started_at"
+  ]
+}
