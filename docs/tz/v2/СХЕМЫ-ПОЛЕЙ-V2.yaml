@@ -4636,6 +4636,50 @@ kinds:
     label: Кто указал
   export: —
   engine: новый
+- n: 296
+  code: helper_run
+  name: прогон помощника шага
+  layer: L2
+  born_in: любая
+  status_model: null
+  fields:
+  - name: helper
+    type: str
+    required: true
+    note: 'ключ помощника: aoa · criteria · technologies · estimate · oda'
+    label: Помощник
+  - name: scene
+    type: str
+    required: true
+    note: 'сцена, с экрана которой позвали помощника'
+    label: Сцена
+  - name: author
+    type: ref account
+    required: true
+    note: 'кто позвал; принимает тоже человек'
+    label: Кто позвал
+  - name: summary
+    type: text
+    required: false
+    note: 'машинная сводка среза — без модели и бесплатно: что есть, чего нет, Парето'
+    label: Сводка
+  - name: note
+    type: text
+    required: false
+    note: 'итог вызова словами: сколько предложено, что отбито, жива ли модель'
+    label: Итог
+  - name: proposals
+    type: '[{key*:str,title*:text,target_kind*:str,body*:text,why:text,assumptions:text,refs:[str],state*:enum[pending,accepted,rejected],record:str,reason:text,by:str,at:ts}]'
+    required: false
+    note: 'предложения: body — тело ручной формы вида, принятие — та же запись, что у формы; принятое получает объявленное допущение'
+    label: Предложения
+  - name: refused
+    type: '[str]'
+    required: false
+    note: 'что машина отбила у модели поимённо: вне среза, без числа, без допущений'
+    label: Отбито
+  export: —
+  engine: новый
 versioning_rules:
 - правка поля → новая версия объекта (автор, valid_from); старая остаётся
 - правка после baseline → только с basis; помета after_baseline_changed; связи объекта → suspect
@@ -4873,6 +4917,10 @@ enum_labels:
     document: документ
     expert: слово специалиста
     assumption: допущение
+  helper_run.proposals.state:
+    pending: ждёт решения
+    accepted: принято
+    rejected: отклонено
   assignment.criteria.source:
     gate: условие сцены
     quality: проверка качества

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kis.local/schemas/v2/helper_run.schema.json",
+  "title": "helper_run",
+  "description": "прогон помощника шага — вид 296 слоя L2. Сцена рождения: любая. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "стабильный внутренний"
+    },
+    "code": {
+      "type": "string",
+      "description": "человеческий, переименуемый"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ссылка на вид: kind"
+    },
+    "area": {
+      "enum": [
+        "library",
+        "project:id"
+      ]
+    },
+    "born_in": {
+      "type": "string",
+      "description": "ссылка на вид: scene проектная область; библиотека — null"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum по статусной модели вида"
+    },
+    "version": {
+      "type": "integer",
+      "description": "битемпорально"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "manual",
+            "package",
+            "service",
+            "shelf",
+            "import",
+            "example"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "description": "ссылка на вид: account"
+        },
+        "source": {
+          "type": "string",
+          "description": "ссылка на сущность"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "author"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "не печатается"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "helper": {
+      "type": "string",
+      "description": "ключ помощника: aoa · criteria · technologies · estimate · oda"
+    },
+    "scene": {
+      "type": "string",
+      "description": "сцена, с экрана которой позвали помощника"
+    },
+    "author": {
+      "type": "string",
+      "description": "ссылка на вид: account кто позвал; принимает тоже человек"
+    },
+    "summary": {
+      "type": "string",
+      "description": "машинная сводка среза — без модели и бесплатно: что есть, чего нет, Парето"
+    },
+    "note": {
+      "type": "string",
+      "description": "итог вызова словами: сколько предложено, что отбито, жива ли модель"
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "assumptions": {
+            "type": "string"
+          },
+          "refs": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "object",
+              "array",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ]
+          },
+          "record": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "target_kind",
+          "body",
+          "state"
+        ]
+      },
+      "description": "предложения: body — тело ручной формы вида, принятие — та же запись, что у формы; принятое получает объявленное допущение"
+    },
+    "refused": {
+      "description": "[str] что машина отбила у модели поимённо: вне среза, без числа, без допущений"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "kind",
+    "area",
+    "born_in",
+    "status",
+    "version",
+    "provenance",
+    "created_at",
+    "updated_at",
+    "helper",
+    "scene",
+    "author"
+  ]
+}

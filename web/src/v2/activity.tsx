@@ -18,6 +18,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type Activity, type DocHint, type Phase, type Scene, type SceneSuggestions } from './api'
 import { DocumentBody } from './documents'
 import { ResearchPanel } from './research'
+import { HelperPanel } from './helpers'
 import { пунктыРейки, составЭкрана, type Блок, type ПунктРейки, type Режим } from './density'
 import { Маркер as МаркерЗдоровья } from './ui/tabs'
 
@@ -205,6 +206,8 @@ export function ActivityScreen({
           )}
           {/* Полнота: чего в поле нет — спрашивается у внешнего контура, рядом
               с предложениями поля. Панель одна на сцену и на точку. */}
+          {/* Помощник шага: сервер сам говорит, есть ли он у сцены — пустой перечень панели не рисует. */}
+          <HelperPanel project={project} scene={scene.key} onChanged={() => { перечитатьПредложения(); onChanged?.() }} />
           {СЦЕНЫ_ИССЛЕДОВАНИЯ.includes(scene.key) && (
             <ResearchPanel project={project} trigger={{ scene: scene.key }}
               onChanged={() => { перечитатьПредложения(); onChanged?.() }} />

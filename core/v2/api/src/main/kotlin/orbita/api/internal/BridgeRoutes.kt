@@ -60,10 +60,12 @@ class BridgeRoutes(
     private val budget: orbita.ai.api.Budget? = null,
     /** Проверка качества — следующему шагу. */
     private val quality: orbita.ai.api.Quality? = null,
+    /** Помощник сцены — следующему шагу: название и что делает; null — помощников нет. */
+    private val helpers: ((project: String, scene: String) -> Pair<String, String>?)? = null,
 ) {
 
     /** Один следующий шаг поверх очереди (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть А). */
-    private val следующий = NextStep(store, mapper, intake, quality = quality)
+    private val следующий = NextStep(store, mapper, intake, quality = quality, helpers = helpers)
 
     private val закрытие = Regex("/v2/assignments/([A-Za-z0-9_-]+)/done")
 
