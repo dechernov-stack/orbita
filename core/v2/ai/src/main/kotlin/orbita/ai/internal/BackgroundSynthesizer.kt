@@ -150,6 +150,20 @@ class BackgroundSynthesizer(
 
     private fun открыть(project: String, trigger: String, author: String): SynthesisRun {
         val срез = synthesizer.prepare(project)
+        // Пропуск бюджета — здесь, на потоке запросов: фон базу не читает
+        // (ADR-069). Ручной запуск получает отказ как есть (с ним приходит и
+        // просьба подтвердить); событийный не роняет чужой запрос — его
+        // запуск закрывается отказом со словами бюджета.
+        if (synthesizer.cached(project, срез) == null) {
+            try {
+                service.admit(project, Synthesizer.KIND, срез.prompt, Synthesizer.БЮДЖЕТ_СИНТЕЗА)
+            } catch (e: RuntimeException) {
+                if (e !is orbita.ai.api.BudgetRefused && e !is orbita.ai.api.BudgetConfirmationNeeded) throw e
+                if (trigger == РУЧНОЙ) throw e
+                val отбитый = synthesizer.open(project, trigger, author, срез)
+                return synthesizer.fail(project, отбитый.id, "бюджет вызовов: ${e.message}")
+            }
+        }
         val запуск = synthesizer.open(project, trigger, author, срез)
         val окно = Окно(запуск.id, project, author, clock(), срез.total)
         окно.slice = срез
@@ -177,7 +191,7 @@ class BackgroundSynthesizer(
     /** Фоновый поток: только сеть. Ни чтения, ни записи базы (ADR-069). */
     private fun спросить(окно: Окно, срез: Synthesizer.Slice) {
         try {
-            окно.answer = service.askDetached(срез.prompt, null, Synthesizer.БЮДЖЕТ_СИНТЕЗА)
+            окно.answer = service.askDetached(срез.prompt, service.modelFor(Synthesizer.KIND), Synthesizer.БЮДЖЕТ_СИНТЕЗА)
         } catch (e: ProviderUnavailable) {
             окно.error = "синтез недоступен: ${e.message}"
         } catch (e: Exception) {

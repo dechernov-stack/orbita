@@ -92,4 +92,24 @@ class BackgroundIntakeTest {
         assertTrue(store.list(область, "ai_call").isEmpty())
         assertEquals(null, задания.poll("PJ-другой", старт.id), "задание чужого проекта не видно")
     }
+
+    @Test
+    fun `бюджет исчерпан — фоновый разбор отказан до постановки, сеть не тронута`() {
+        val материал = intake.putMaterial(проект, "ТЗ", "tor", "п. 4.1 Текст.", "Иванов И.")
+        store.create(
+            "AI-0001", "ai_call", область, null,
+            mapper.createObjectNode().put("kind", "прошлое").put("cached", false).put("cost_usd", 50.0), п,
+        )
+        var вызовов = 0
+        val транспорт = Transport { _, _, _, _ -> вызовов += 1; Answer("{}", "тест", 1, 1) }
+        val бюджет = orbita.ai.internal.ProjectBudget(
+            store, orbita.ai.internal.Prices { mapOf("тест" to orbita.ai.internal.Price(1.0, 1.0)) },
+            orbita.ai.internal.BudgetConfig(defaultModel = "тест"), mapper,
+        )
+        val задания = AiFactory.atomizeJobs(store, intake, AiFactory.service(store, транспорт, mapper, бюджет), mapper)
+        kotlin.test.assertFailsWith<orbita.ai.api.BudgetRefused> { задания.start(проект, материал, "разбери", "Иванов И.") }
+        Thread.sleep(100)
+        assertEquals(0, вызовов, "фоновый вызов не ушёл")
+        assertTrue(задания.list(проект).isEmpty(), "задания нет: отказ пришёл человеку, а не в фон")
+    }
 }

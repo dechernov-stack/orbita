@@ -29,6 +29,7 @@ import { ПлотностьКонтекст } from './ui/density'
 import { Икон, type Пиктограмма } from './icons'
 import { Маркер } from './markers'
 import { инициалы } from './people'
+import { BudgetConfirmHost } from './budgetConfirm'
 
 /** Раздел рейки. `wave` — волна, в которой раздел оживает. */
 type Section = {
@@ -353,6 +354,7 @@ export function Shell() {
         </nav>
 
         <main className="v2-main">
+          <BudgetConfirmHost />
           {failure && (
             <div className="v2-panel" data-why="почему-нельзя">
               <h3>Стенд не ответил</h3>

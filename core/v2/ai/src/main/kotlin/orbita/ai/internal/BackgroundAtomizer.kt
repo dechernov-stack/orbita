@@ -53,10 +53,12 @@ class BackgroundAtomizer(
             задания[id] = задание
             return применить(задание)
         }
+        // Пропуск бюджета — до постановки задания: отказ уходит человеку, а не в фон.
+        service.admit(project, Atomizer.KIND, промпт, Atomizer.БЮДЖЕТ_РАЗБОРА)
         задания[id] = задание
         executor.submit {
             try {
-                задание.answer = service.askDetached(промпт, null, Atomizer.БЮДЖЕТ_РАЗБОРА)
+                задание.answer = service.askDetached(промпт, service.modelFor(Atomizer.KIND), Atomizer.БЮДЖЕТ_РАЗБОРА)
             } catch (e: ProviderUnavailable) {
                 задание.error = "живой разбор недоступен: ${e.message}"
             } catch (e: Exception) {

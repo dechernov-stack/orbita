@@ -698,6 +698,11 @@ kinds:
     required: true
     note: шаблон текущей фазы; меняется решением точки вместе с phase_current
     label: Шаблон фазы
+  - name: ai_budget
+    type: '{limit_usd*:num,until:ref gate,history:[{at*:ts,by*:ref account,from_usd:num,to_usd*:num,reason*:text}]}'
+    required: false
+    note: 'лимит живых вызовов проекта (ЦЕЛЬ-ВЕДЕНИЕ-ЗА-РУКУ, решение владельца 26.12): по умолчанию 50 $ до KDP-B; поднимает только РП, каждое решение — строкой истории; нет поля — действует умолчание'
+    label: Бюджет вызовов
   export: —
   engine: есть
 - n: 19
@@ -2984,6 +2989,16 @@ kinds:
     required: false
     note: 'ответ взят из журнала по отпечатку — оплаты не было; кэш-попадание пишется своей записью, чтобы рядом с прогоном, взявшим ответ из кэша, в журнале не было пусто (долг §3-4, 12.10)'
     label: Из кэша
+  - name: cost_usd
+    type: num
+    required: false
+    note: 'стоимость вызова в долларах (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть Б): у кэш-попадания 0; источник — в cost_source'
+    label: Стоимость, $
+  - name: cost_source
+    type: enum[provider,prices,ceiling,recount]
+    required: false
+    note: 'provider — сумму назвал провайдер (OpenRouter); prices — токены × цена модели; ceiling — цены модели нет, взята самая дорогая известная; recount — пересчитано по токенам задним числом'
+    label: Откуда стоимость
   - name: outcome
     type: enum[ok,error,aborted]
     required: true
@@ -4408,6 +4423,11 @@ field_rules:
   status_labels: метки статусной модели вида — в enum_labels под ключом <вид>.status (requirement.status и т.д.)
   ref_labels: у полей-ссылок на справочники (method_catalog, unit, qos_class) метка значения — имя записи справочника; enum_labels для них не нужен
 enum_labels:
+  ai_call.cost_source:
+    provider: названа провайдером
+    prices: по ценам модели
+    ceiling: по самой дорогой цене
+    recount: пересчитано по токенам
   requirement.level:
     project: проектное
     scenario: сценарное

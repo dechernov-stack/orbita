@@ -75,9 +75,16 @@ class DocumentJobs(
             задание.answer = ответ
             return применить(задание)
         }
+        // Пропуск бюджета — до постановки задания: отказ уходит человеку, а не в фон.
+        try {
+            служба.admit(project, "document_render", промпт.prompt)
+        } catch (e: RuntimeException) {
+            задания.remove(задание.id)
+            throw e
+        }
         executor.submit {
             try {
-                задание.answer = служба.askDetached(промпт.prompt)
+                задание.answer = служба.askDetached(промпт.prompt, служба.modelFor("document_render"))
             } catch (e: ProviderUnavailable) {
                 задание.error = "живая модель недоступна: ${e.message}"
             } catch (e: Exception) {

@@ -293,7 +293,10 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
         )
         // Живой контур: разбор входного документа — один вызов на версию,
         // ответ кэшируется отпечатком промпта (решение владельца 06.09).
-        val служба = orbita.ai.api.AiFactory.service(store, mapper = mapper)
+        // Бюджет живых вызовов (часть Б): 50 $ на проект до KDP-B; служба
+        // вызовов — единственная дверь к транспорту, пропуск до сети.
+        val бюджетВызовов = orbita.ai.api.AiFactory.budget(store, mapper)
+        val служба = orbita.ai.api.AiFactory.service(store, mapper = mapper, budget = бюджетВызовов)
         // Документы идут ПЕРЕД фронтом волны 4: без них выходы сцен висят
         // в воздухе, и проход владельца проверять нечем.
         val документы = orbita.documents.api.DocumentsFactory.documents(
@@ -427,12 +430,14 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             store, движок, mapper,
             formulation = постановка, programmatics = программатика, models = модели,
             intake = знания,
+            budget = бюджетВызовов,
         )
         return orbita.api.internal.V2Router(
             store, links, движок, полки, знания, постановка, mapper, волна3, волна4,
             документыМаршруты, знанияМаршруты, точки, обмен, внешняяМодель,
             синтезМаршруты, сверкаМаршруты, исследованиеМаршруты, проверкаМаршруты,
             bridgeRoutes = мостикМаршруты,
+            budgetRoutes = orbita.api.internal.BudgetRoutes(бюджетВызовов, mapper, orbita.ai.api.AiFactory.provider()),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),
             jobs = очередьРазбора,

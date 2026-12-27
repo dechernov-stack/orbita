@@ -24,7 +24,7 @@ class V2Router(
     shelves: Shelves,
     intake: Intake,
     formulation: Formulation,
-    mapper: ObjectMapper = ObjectMapper(),
+    private val mapper: ObjectMapper = ObjectMapper(),
     /** Маршруты волны 3 (требования и архитектура) — отдельным файлом. */
     private val reqArch: ReqArchRoutes? = null,
     /** Маршруты волны 4 (модели и программатика). */
@@ -64,6 +64,8 @@ class V2Router(
     private val jobs: orbita.ai.api.AtomizeJobs? = null,
     /** Текст из двоичного файла материала (docx · pdf · xlsx · pptx) — подставляет граница. */
     private val extract: ((fileName: String, bytes: ByteArray) -> String?)? = null,
+    /** Бюджет живых вызовов (ЗАДАНИЕ-СЛЕДУЮЩИЙ-ШАГ-И-БЮДЖЕТ, часть Б); null — сборка без бюджета. */
+    private val budgetRoutes: BudgetRoutes? = null,
 ) {
 
     /**
@@ -107,7 +109,17 @@ class V2Router(
 
     /** @param actor учётка и роли — для маршрутов, где решает роль; null — вход не включён */
     fun handle(method: String, path: String, query: Map<String, String>, body: String?, actor: Actor? = null): Ответ? {
-        val ответ = цепочка(method, path, query, body, actor) ?: return null
+        // Согласие на дорогой вызов — явным флагом ЭТОГО запроса; отказ бюджета
+        // — ответом со словами, а не 500: вызов в сеть не ушёл, и человек решает.
+        val ответ = try {
+            orbita.ai.api.BudgetConsent.with(query["budget_confirmed"] == "1") {
+                цепочка(method, path, query, body, actor)
+            } ?: return null
+        } catch (e: orbita.ai.api.BudgetRefused) {
+            Ответ(402, BudgetRoutes.отказ(mapper, e.message ?: "бюджет исчерпан", e.estimate, e.state, подтвердить = false))
+        } catch (e: orbita.ai.api.BudgetConfirmationNeeded) {
+            Ответ(409, BudgetRoutes.отказ(mapper, e.message ?: "нужно подтверждение", e.estimate, e.state, подтвердить = true))
+        }
         return приБазировании(method, path, query, ответ)
     }
 
@@ -136,6 +148,7 @@ class V2Router(
             ?: researchRoutes?.handle(method, path, query, body)
             ?: verifyRoutes?.handle(method, path, query, body, actor)
             ?: bridgeRoutes?.handle(method, path, query, body, actor)
+            ?: budgetRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**
