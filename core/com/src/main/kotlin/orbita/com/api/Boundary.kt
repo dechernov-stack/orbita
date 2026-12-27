@@ -436,6 +436,11 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             budget = бюджетВызовов,
             quality = проверкаКачества,
         )
+        val источники = orbita.api.internal.SourceRoutes(
+            store, links,
+            канон = { p, м -> runCatching { знания.canon(p, м) }.getOrNull()?.takeIf { it.isNotEmpty() }?.associate { it.anchor to it.text } },
+            mapper = mapper,
+        )
         return orbita.api.internal.V2Router(
             store, links, движок, полки, знания, постановка, mapper, волна3, волна4,
             документыМаршруты, знанияМаршруты, точки, обмен, внешняяМодель,
@@ -453,6 +458,9 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
                 orbita.ai.api.AiFactory.delphi(store, служба, mapper),
                 mapper,
             ),
+            // Источники значений (пункт 5 карты): документ проверяется по канону
+            // материала — якорь и цитата должны быть в тексте блока.
+            sourceRoutes = источники,
             // Замер (пункт 8 карты): маршрут — сцены и точки шаблонов обеих
             // фаз, время до точки — по решениям точек, расход — по бюджету.
             trialRoutes = orbita.api.internal.TrialRoutes(
@@ -470,6 +478,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
                     записиТочек.decisions(p).filter { it.key in прошли && it.value.outcome == "approve" }.mapValues { it.value.at }
                 },
                 расход = { p -> бюджетВызовов.state(p).let { it.spentUsd to it.unpriced } },
+                источники = { p -> источники.counts(p) },
             ),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),

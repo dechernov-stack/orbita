@@ -42,6 +42,7 @@ class TrialTest {
         проверяемые = { setOf("2", "3") },
         точки = { p -> пройдено[p].orEmpty() },
         расход = { p -> (расход[p] ?: 0.0) to 0 },
+        источники = { mapOf("document" to 3, "expert" to 1, "expert_pending" to 1, "assumption" to 2, "none" to 0) },
         сейчас = { часы },
     )
 
@@ -106,6 +107,8 @@ class TrialTest {
         assertEquals(true, меры.getValue("cost").path("ok").asBoolean())
         assertEquals(1, меры.getValue("help").path("value").asInt())
         assertTrue(меры.getValue("time").path("value").isNull, "KDP-B не пройдена — времени до неё нет")
+        assertEquals("3: объявлены допущениями 2, ждут слова специалиста 1, не разобраны 0", меры.getValue("unsourced").path("words").asText())
+        assertEquals(true, меры.getValue("unsourced").path("ok").asBoolean(), "неразобранных нет — ни одно не выдаёт себя за факт")
 
         // Снимок: позднейшие решения и расходы меры завершённого прогона не меняют.
         пройдено[нынешний]!!["KDP-A"] = через(нынешний, 210).toString()

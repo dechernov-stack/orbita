@@ -228,6 +228,26 @@
         },
         "unpriced": {
           "type": "integer"
+        },
+        "sources": {
+          "type": "object",
+          "properties": {
+            "document": {
+              "type": "integer"
+            },
+            "expert": {
+              "type": "integer"
+            },
+            "expert_pending": {
+              "type": "integer"
+            },
+            "assumption": {
+              "type": "integer"
+            },
+            "none": {
+              "type": "integer"
+            }
+          }
         }
       },
       "required": [

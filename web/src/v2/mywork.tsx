@@ -5,12 +5,14 @@
 // сцен и реестров целиком здесь нет; сама поверхность мероприятия живёт в
 // разделе «Работа» — отсюда в неё уходят, а не копируют её сюда.
 //
-// «Завершил» — одно движение: отчёта специалист не пишет, ведущий увидит
-// закрытие в «Команде» сам.
+// «Завершил» — одно движение, если критерии приёмки выполнены: отчёта
+// специалист не пишет, ведущий увидит закрытие в «Команде» сам. Не выполнены —
+// закрыть можно только с причиной, она остаётся в поручении (пункт 5 карты).
 import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
 import { мостикApi, type Куда, type МояРабота } from './bridge.api'
 import { Маркер } from './markers'
+import { МоиСлова } from './sources'
 
 export function MyWorkScreen({ project, учётка, onGo }: {
   project: string | null
@@ -20,6 +22,9 @@ export function MyWorkScreen({ project, учётка, onGo }: {
 }) {
   const [вид, setВид] = useState<МояРабота | null>(null)
   const [отказ, setОтказ] = useState<string | null>(null)
+  /** Поручение, которое закрывают вопреки критериям, и причина. */
+  const [вопреки, setВопреки] = useState<string | null>(null)
+  const [причина, setПричина] = useState('')
   const логин = учётка?.login ?? ''
 
   const перечитать = useCallback(() => {
@@ -90,8 +95,13 @@ export function MyWorkScreen({ project, учётка, onGo }: {
                       onClick={() => onGo({ section: 'work', scene: п.scene })}>
                       открыть
                     </button>
-                    <button type="button" title="закрыть поручение: ведущий увидит это в «Команде», отчёта писать не нужно"
-                      onClick={() => мостикApi.завершить(project, п.code).then(перечитать).catch((e) => setОтказ(String(e.message ?? e)))}>
+                    <button type="button"
+                      title={(п.unmet?.length ?? 0) > 0
+                        ? `критерии не выполнены: ${п.unmet!.join('; ')} — закрыть можно только с причиной`
+                        : 'критерии выполнены: закрыть поручение, отчёта писать не нужно'}
+                      onClick={() => (п.unmet?.length ?? 0) > 0
+                        ? setВопреки(п.code)
+                        : мостикApi.завершить(project, п.code).then(перечитать).catch((e) => setОтказ(String(e.message ?? e)))}>
                       Завершил
                     </button>
                   </td>
@@ -100,7 +110,44 @@ export function MyWorkScreen({ project, учётка, onGo }: {
             </tbody>
           </table>
         )}
+        {вид.assignments.map((п) => (
+          <details key={п.code} className="v2-decision__new" open={вопреки === п.code}>
+            <summary>Пакет поручения {п.code}: что сдать</summary>
+            {п.expected && <div><b>Ожидается:</b> {п.expected}</div>}
+            {(п.criteria?.length ?? 0) > 0 && (
+              <div>
+                <b>Критерии приёмки:</b>
+                <ul className="v2-decision__options">
+                  {п.criteria!.map((к) => <li key={к.text}>{к.text}</li>)}
+                </ul>
+              </div>
+            )}
+            {(п.unmet?.length ?? 0) > 0 && <div className="v2-bad">Не выполнено: {п.unmet!.join('; ')}</div>}
+            {(п.inputs?.length ?? 0) > 0 && (
+              <div>
+                <b>Входы:</b>
+                <ul className="v2-decision__options">{п.inputs!.map((в) => <li key={в.text}>{в.text}</li>)}</ul>
+              </div>
+            )}
+            {вопреки === п.code && (
+              <div className="v2-form__actions">
+                <input value={причина} onChange={(e) => setПричина(e.target.value)} aria-label="почему закрыть вопреки критериям"
+                  placeholder="почему принимать так — ведущий увидит причину" />
+                <button type="button" disabled={причина.trim().length < 5}
+                  title={причина.trim().length < 5 ? 'назовите причину: без неё вопреки критериям не закрыть' : 'закрыть с причиной'}
+                  onClick={() => мостикApi.завершить(project, п.code, причина.trim())
+                    .then(() => { setВопреки(null); setПричина(''); перечитать() })
+                    .catch((e) => setОтказ(String(e.message ?? e)))}>
+                  Закрыть с причиной
+                </button>
+                <button type="button" className="v2-link" title="не закрывать" onClick={() => { setВопреки(null); setПричина('') }}>отмена</button>
+              </div>
+            )}
+          </details>
+        ))}
       </div>
+
+      <МоиСлова project={project} логин={логин} />
 
       {вид.open_activity && (
         <div className="v2-panel" data-why="следующий-клик">

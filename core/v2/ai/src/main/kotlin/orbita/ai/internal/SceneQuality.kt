@@ -25,6 +25,7 @@ import orbita.ai.api.AiService
 import orbita.ai.api.Quality
 import orbita.ai.api.QualityFinding
 import orbita.ai.api.QualityView
+import orbita.ai.api.Sourcing
 import orbita.kernel.api.Area
 import orbita.kernel.api.Channel
 import orbita.kernel.api.Entity
@@ -147,12 +148,16 @@ class SceneQuality(
         return итог
     }
 
-    /** Источник есть: связь с фактом, якорь документа или факт у интереса стороны. */
-    private fun естьОснование(с: Entity): Boolean =
-        links?.from(с.id, "derived_from_fact")?.isNotEmpty() == true ||
-            с.doc.path("anchors").size() > 0 ||
-            с.doc.path("interest").any { it.path("fact").asText("").isNotBlank() } ||
-            с.provenance.anchor?.isNotBlank() == true
+    /**
+     * Источник есть: то же правило, что у реестра источников и замера
+     * (`Sourcing`) — связь с фактом, якорь документа, факт у интереса стороны,
+     * абзац материала или подтверждённое слово специалиста. Объявленное
+     * допущение основанием не считается: оно честно, но не факт.
+     */
+    private fun естьОснование(с: Entity): Boolean {
+        val проект = (с.area as? Area.Project)?.id ?: return Sourcing.implicit(links, с)
+        return Sourcing.grounded(Sourcing.state(links, с, Sourcing.records(store, проект)[с.code]))
+    }
 
     private fun имя(с: Entity): String =
         с.doc.path("name").asText("").ifBlank { с.doc.path("statement").asText("").take(60) }.ifBlank { с.code }

@@ -15,6 +15,7 @@ import { совместноеApi } from './joint.api'
 import { useАвтор } from './research'
 import { DecisionsPanel } from './decisions'
 import { TrialPanel } from './trial'
+import { SourcesPanel } from './sources'
 
 /** Учётки проекта — пикеру исполнителя у кнопки «Поручить». */
 type Учётка = { login: string; display_name: string }
@@ -187,6 +188,7 @@ export function BridgeScreen({ project, onGo: уйти }: {
 
       {/* 1в · Решения: диспут на выборе и оценки специалистов раундами. */}
       <DecisionsPanel project={project} автор={автор} фокус={фокус} />
+      <SourcesPanel project={project} автор={автор} />
       <TrialPanel project={project} автор={автор} />
 
       {/* 2 · Решить: очередь, каждая строка — один клик в место решения. */}
@@ -299,7 +301,9 @@ export function BridgeScreen({ project, onGo: уйти }: {
                   </td>
                   <td>{п.due_point_title || п.due_point}{п.due_date ? ` · ${п.due_date}` : ''}</td>
                   <td>
-                    {п.done
+                    {п.done && п.closed_over
+                      ? <span className="v2-bad" title={`не выполнено: ${п.closed_over.unmet.join('; ')}`}>закрыто вопреки критериям: {п.closed_over.reason}</span>
+                      : п.done
                       ? <span className="v2-ok">закрыто</span>
                       : п.overdue
                         ? <span className="v2-bad">просрочено</span>
@@ -307,7 +311,10 @@ export function BridgeScreen({ project, onGo: уйти }: {
                   </td>
                   <td>
                     {!п.done && (
-                      <button type="button" className="v2-link" title="закрыть поручение: работа сделана"
+                      <button type="button" className="v2-link" disabled={(п.unmet?.length ?? 0) > 0}
+                        title={(п.unmet?.length ?? 0) > 0
+                          ? `критерии приёмки не выполнены: ${п.unmet!.join('; ')} — закрыть с причиной может исполнитель в «Моей работе»`
+                          : 'критерии приёмки выполнены: закрыть поручение'}
                         onClick={() => мостикApi.завершить(project, п.code).then(перечитать).catch((e) => setОтказ(String(e.message ?? e)))}>
                         Закрыть
                       </button>

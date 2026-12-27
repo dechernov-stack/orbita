@@ -36,6 +36,8 @@ class TrialRoutes(
     private val точки: (String) -> Map<String, String>,
     /** Расход живых вызовов: доллары и число вызовов без цены; null — бюджета нет. */
     private val расход: (String) -> Pair<Double, Int>?,
+    /** Источники значений: счёт по состояниям (`Sourcing`); null — реестра нет. */
+    private val источники: (String) -> Map<String, Int>? = { null },
     private val сейчас: () -> OffsetDateTime = { OffsetDateTime.now() },
 ) {
     data class Маршрут(val scenes: List<Pair<String, String>>, val gates: List<Pair<String, String>>)
@@ -190,6 +192,7 @@ class TrialRoutes(
         val есть = проверяемые()
         у.putArray("unchecked_scenes").also { а -> маршрут().scenes.filter { it.first !in есть }.forEach { а.add(it.first) } }
         расход(проект)?.let { (usd, безЦены) -> у.put("cost_usd", Math.round(usd * 100) / 100.0).put("unpriced", безЦены) }
+        источники(проект)?.let { счёт -> у.putObject("sources").also { и -> счёт.forEach { (к, н) -> и.put(к, н) } } }
         return у
     }
 
@@ -252,7 +255,20 @@ class TrialRoutes(
         ноль("questions", "question", "Вопросы «что делать дальше?»")
         val без = м.path("unchecked_scenes").size()
         строка("unchecked", "Шаги без проверки качества", "0", без.toDouble(), "$без из ${маршрут().scenes.size}", без == 0)
-        строка("unsourced", "Значения без источника", "видны все", null, "не меряется до пункта 5 карты (источник у ручного ввода)", null)
+        val счёт = м.path("sources")
+        if (счёт.isObject) {
+            val немые = счёт.path("none").asInt(0)
+            val без = немые + счёт.path("assumption").asInt(0) + счёт.path("expert_pending").asInt(0)
+            строка(
+                "unsourced", "Значения без источника", "видны все: каждое — с источником или объявленным допущением",
+                без.toDouble(),
+                if (без == 0) "0" else "$без: объявлены допущениями ${счёт.path("assumption").asInt(0)}, " +
+                    "ждут слова специалиста ${счёт.path("expert_pending").asInt(0)}, не разобраны $немые",
+                немые == 0,
+            )
+        } else {
+            строка("unsourced", "Значения без источника", "видны все: каждое — с источником или объявленным допущением", null, "реестра источников на стенде нет", null)
+        }
         if (м.has("cost_usd")) {
             val usd = м.path("cost_usd").asDouble()
             строка(

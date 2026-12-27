@@ -41,6 +41,13 @@ export interface Поручение {
   overdue: boolean
   what?: string
   blocks?: string
+  /** Пакет поручения (пункт 5 карты): собирает система. */
+  inputs?: { text: string; ref?: string }[]
+  expected?: string
+  criteria?: { text: string; source: 'gate' | 'quality' }[]
+  /** Невыполненные критерии приёмки — сейчас; у закрытого поручения нет. */
+  unmet?: string[]
+  closed_over?: { reason: string; unmet: string[]; by: string; at: string }
 }
 
 export interface Сигнал {
@@ -156,7 +163,8 @@ export const мостикApi = {
     вызов<КачествоСцены>(`/quality/lens?project=${encodeURIComponent(project)}&scene=${encodeURIComponent(scene)}`,
       { method: 'POST', body: JSON.stringify({ author }) }),
 
-  завершить: (project: string, code: string) =>
+  /** Закрыть: при невыполненных критериях — только с причиной (reason). */
+  завершить: (project: string, code: string, reason?: string) =>
     вызов<Поручение>(`/assignments/${encodeURIComponent(code)}/done?project=${encodeURIComponent(project)}`,
-      { method: 'POST', body: JSON.stringify({}) }),
+      { method: 'POST', body: JSON.stringify(reason ? { reason } : {}) }),
 }

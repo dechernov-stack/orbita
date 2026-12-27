@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kis.local/schemas/v2/basis.schema.json",
+  "title": "basis",
+  "description": "источник значения — вид 295 слоя L2. Сцена рождения: любая. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "стабильный внутренний"
+    },
+    "code": {
+      "type": "string",
+      "description": "человеческий, переименуемый"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ссылка на вид: kind"
+    },
+    "area": {
+      "enum": [
+        "library",
+        "project:id"
+      ]
+    },
+    "born_in": {
+      "type": "string",
+      "description": "ссылка на вид: scene проектная область; библиотека — null"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum по статусной модели вида"
+    },
+    "version": {
+      "type": "integer",
+      "description": "битемпорально"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "manual",
+            "package",
+            "service",
+            "shelf",
+            "import",
+            "example"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "description": "ссылка на вид: account"
+        },
+        "source": {
+          "type": "string",
+          "description": "ссылка на сущность"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "author"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "не печатается"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "target": {
+      "type": "string",
+      "description": "код записи, у значения которой источник"
+    },
+    "target_kind": {
+      "type": "string"
+    },
+    "target_version": {
+      "type": "integer",
+      "description": "версия записи, к которой дан источник: правка записи делает его устаревшим"
+    },
+    "way": {
+      "enum": [
+        "document",
+        "expert",
+        "assumption"
+      ],
+      "description": "document — абзац материала с якорем; expert — слово специалиста, весит после его подтверждения; assumption — объявленное допущение с владельцем и точкой"
+    },
+    "material": {
+      "type": "string",
+      "description": "ссылка на вид: material для document"
+    },
+    "anchor": {
+      "type": "string",
+      "description": "якорь блока канона материала"
+    },
+    "quote": {
+      "type": "string",
+      "description": "дословный фрагмент блока: сверяется с каноном"
+    },
+    "expert": {
+      "type": "string",
+      "description": "ссылка на вид: account для expert: чьё слово"
+    },
+    "role": {
+      "type": "string"
+    },
+    "statement": {
+      "type": "string",
+      "description": "слово специалиста — его формулировка"
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "специалист подтвердил своё слово; до этого оно не основание"
+    },
+    "owner": {
+      "type": "string",
+      "description": "ссылка на вид: account для assumption: кто отвечает за допущение"
+    },
+    "confirm_by": {
+      "type": "string",
+      "description": "ссылка на вид: gate к какой точке допущение должно подтвердиться"
+    },
+    "validation": {
+      "type": "string",
+      "description": "чем подтвердится"
+    },
+    "author": {
+      "type": "string",
+      "description": "ссылка на вид: account"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "kind",
+    "area",
+    "born_in",
+    "status",
+    "version",
+    "provenance",
+    "created_at",
+    "updated_at",
+    "target",
+    "target_kind",
+    "target_version",
+    "way",
+    "author"
+  ]
+}

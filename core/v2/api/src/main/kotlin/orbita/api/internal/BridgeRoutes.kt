@@ -78,7 +78,7 @@ class BridgeRoutes(
             method == "GET" && path == "/v2/assignments" -> перечень(требуется(query), query["login"])
             method == "POST" && path == "/v2/assignments" -> поручить(требуется(query), разобрать(body), actor)
             method == "POST" && закрытие.matches(path) ->
-                завершить(требуется(query), закрытие.matchEntire(path)!!.groupValues[1], actor)
+                завершить(требуется(query), закрытие.matchEntire(path)!!.groupValues[1], разобрать(body), actor)
             method == "GET" && path == "/v2/mywork" -> мояРабота(требуется(query), query["login"])
             else -> null
         }
@@ -437,6 +437,9 @@ class BridgeRoutes(
         // Слова поручения — в `notes`, поле ЯДРА: истина схем полей у вида
         // «задание» ровно четыре, и пятое сторож записи отбил бы (и правильно).
         тело.path("what").asText("").trim().takeIf { it.isNotBlank() }?.let { документ.put("notes", it) }
+        // Пакет поручения (пункт 5 карты): входы, ожидаемый результат и
+        // критерии приёмки собирает система — РП их не пишет.
+        пакет(проект, фаза, вид, ссылка, документ.path("notes").asText("").ifBlank { null }, документ)
         val запись = store.create(
             "AS-" + номер.toString().padStart(4, '0'), "assignment", область,
             if (вид == "gap") ссылка else null, документ,
@@ -461,16 +464,32 @@ class BridgeRoutes(
         return V2Router.Ответ(200, ответ)
     }
 
-    private fun завершить(проект: String, код: String, actor: Actor?): V2Router.Ответ {
+    private fun завершить(проект: String, код: String, тело: JsonNode, actor: Actor?): V2Router.Ответ {
         val область = Area.Project(проект)
         val запись = store.byCode(область, код)?.takeIf { it.kind == "assignment" }
             ?: throw NoSuchElementException("поручения «$код» в проекте нет")
         val фаза = engine.view(проект)
         if (запись.status == "done") return V2Router.Ответ(200, строкаПоручения(проект, фаза, запись))
-        // Отчёта специалист не пишет: закрытие — одно движение, а кем оно
-        // сделано, помнит провенанс версии, не выдуманное поле документа.
+        // Отчёта специалист не пишет: закрытие — одно движение, если критерии
+        // приёмки выполнены. Не выполнены — закрыть можно только с причиной,
+        // и она остаётся в поручении: ведущий видит, что принято вопреки.
+        val невыполнено = невыполнено(проект, фаза, запись)
+        val док = запись.doc.deepCopy() as ObjectNode
+        if (невыполнено.isNotEmpty()) {
+            val причина = тело.path("reason").asText("").trim()
+            if (причина.length < 5) {
+                val отказ = mapper.createObjectNode()
+                отказ.put("error", "критерии приёмки не выполнены: " + невыполнено.joinToString("; "))
+                отказ.putArray("unmet").also { а -> невыполнено.forEach { а.add(it) } }
+                отказ.put("what_to_do", "доделайте или закройте с причиной (reason): почему принимать так")
+                return V2Router.Ответ(409, отказ)
+            }
+            val кто = actor?.login ?: тело.path("author").asText("").ifBlank { "стенд" }
+            док.putObject("closed_over").put("reason", причина).put("by", кто).put("at", java.time.OffsetDateTime.now().toString())
+                .putArray("unmet").also { а -> невыполнено.forEach { а.add(it) } }
+        }
         val закрытое = store.update(
-            запись.id, запись.doc,
+            запись.id, док,
             Provenance(Channel.MANUAL, actor?.name ?: "стенд"), status = "done",
         )
         return V2Router.Ответ(200, строкаПоручения(проект, фаза, закрытое))
@@ -510,7 +529,73 @@ class BridgeRoutes(
         // могли закрыться, а сцена — нет.
         val мешает = узел.putArray("what_blocks")
         сцена?.blockers?.forEach { мешает.add(it) }
+        // Пакет поручения: входы, ожидаемое, критерии — как записаны при постановке.
+        узел.set<JsonNode>("inputs", поручение.doc.path("inputs").takeIf { it.isArray } ?: mapper.createArrayNode())
+        узел.put("expected", поручение.doc.path("expected").asText(""))
+        узел.set<JsonNode>("criteria", поручение.doc.path("criteria").takeIf { it.isArray } ?: mapper.createArrayNode())
+        // Невыполненное — живьём: критерии сверяются сейчас, а не по записи.
+        if (поручение.status != "done") {
+            узел.putArray("unmet").also { а -> невыполнено(проект, фаза, поручение).forEach { а.add(it) } }
+        }
+        поручение.doc.path("closed_over").takeIf { it.isObject }?.let { узел.set<JsonNode>("closed_over", it) }
         return узел
+    }
+
+    /** Сцена поручения: разрыв — сама сцена, мероприятие — сцена, где оно живёт. */
+    private fun сценаПоручения(фаза: PhaseView, вид: String, ссылка: String): SceneView? =
+        if (вид == "activity") фаза.scenes.firstOrNull { с -> с.activities.any { it.code == ссылка } }
+        else фаза.scenes.firstOrNull { it.key == ссылка }
+
+    /**
+     * Пакет поручения: входы (вопрос сцены, входы мероприятия, что уже есть,
+     * материалы проекта), ожидаемый результат (выходы сцены либо мероприятия)
+     * и критерии приёмки (условия сцены и блокирующие находки проверки качества).
+     */
+    private fun пакет(проект: String, фаза: PhaseView, вид: String, ссылка: String, причина: String?, документ: ObjectNode) {
+        val сцена = сценаПоручения(фаза, вид, ссылка) ?: return
+        val дело = сцена.activities.firstOrNull { вид == "activity" && it.code == ссылка }
+        val входы = документ.putArray("inputs")
+        сцена.question.trim().ifBlank { null }?.let { входы.addObject().put("text", "вопрос сцены «${сцена.title}»: $it") }
+        дело?.inputs?.forEach { входы.addObject().put("text", "вход мероприятия: $it") }
+        сцена.entry.filter { it.passed }.forEach { входы.addObject().put("text", "уже есть: ${it.title}") }
+        store.list(Area.Project(проект), "material").sortedBy { it.code }.take(10).forEach { м ->
+            входы.addObject().put("text", "материал: ${м.doc.path("title").asText("").ifBlank { м.code }}").put("ref", м.code)
+        }
+        документ.put(
+            "expected",
+            if (дело != null) "${дело.goal.ifBlank { дело.name }}; выход: " + дело.outputs.joinToString("; ") { "${it.what} — не меньше ${it.min}" }
+            else if (причина != null) "закрыт разрыв сцены «${сцена.title}»: $причина"
+            else "сцена «${сцена.title}» прожита: " + сцена.exit.filter { it.blocking }.joinToString("; ") { it.title },
+        )
+        val критерии = документ.putArray("criteria")
+        when {
+            дело != null -> дело.outputs.forEach { критерии.addObject().put("text", "${it.what}: не меньше ${it.min}").put("source", "gate") }
+            причина != null -> критерии.addObject().put("text", "разрыв закрыт: $причина").put("source", "gate")
+            else -> сцена.exit.filter { it.blocking }.forEach { критерии.addObject().put("text", it.title).put("source", "gate") }
+        }
+        if (quality != null && сцена.key in quality.scenes()) {
+            критерии.addObject().put("text", "проверка качества сцены «${сцена.title}» без блокирующих находок").put("source", "quality")
+        }
+    }
+
+    /** Невыполненные критерии приёмки — сейчас, словами движка и проверки качества. */
+    private fun невыполнено(проект: String, фаза: PhaseView, поручение: Entity): List<String> {
+        val цель = поручение.doc.path("target")
+        val вид = цель.path("kind").asText("")
+        val ссылка = цель.path("ref").asText("")
+        val сцена = сценаПоручения(фаза, вид, ссылка) ?: return emptyList()
+        val итог = mutableListOf<String>()
+        val причина = поручение.doc.path("notes").asText("").ifBlank { null }
+        val дело = сцена.activities.firstOrNull { вид == "activity" && it.code == ссылка }
+        when {
+            дело != null -> дело.outputs.filter { !it.satisfied }.forEach { итог += "${it.what}: ${it.count} из ${it.min}" }
+            причина != null -> if (причина in сцена.blockers) итог += причина
+            else -> итог += сцена.blockers
+        }
+        if (quality != null && сцена.key in quality.scenes()) {
+            quality.rules(проект, сцена.key).filter { it.severity == "blocking" }.forEach { итог += "проверка качества: ${it.text}" }
+        }
+        return итог
     }
 
     private fun точкаИмя(проект: String, фаза: PhaseView, ключ: String): String =

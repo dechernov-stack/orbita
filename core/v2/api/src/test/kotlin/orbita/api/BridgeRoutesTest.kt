@@ -284,7 +284,7 @@ class BridgeRoutesTest {
         val запись = store.byCode(область, код)!!
         assertEquals("assignment", запись.kind)
         assertEquals(
-            setOf("target", "assignee", "due_point", "assigned_by", "notes"),
+            setOf("target", "assignee", "due_point", "assigned_by", "notes", "inputs", "expected", "criteria"),
             запись.doc.fieldNames().asSequence().toSet(),
             "полей вне истины у записи нет — иначе сторож записи отбил бы её",
         )
@@ -313,8 +313,19 @@ class BridgeRoutesTest {
         assertEquals(причина, команда.first().path("what").asText())
         assertTrue(!команда.first().path("done").asBoolean())
 
-        val закрыто = router.handle("POST", "/v2/assignments/$код/done", п, """{"author":"petrova"}""", инженер)!!
+        // Пакет поручения собирает система: входы, ожидаемое, критерии приёмки.
+        assertTrue(команда.first().path("inputs").size() > 0, "у поручения есть входы")
+        assertEquals("закрыт разрыв сцены «${команда.first().path("scene_title").asText()}»: $причина", команда.first().path("expected").asText())
+        assertEquals("разрыв закрыт: $причина", команда.first().path("criteria").first().path("text").asText())
+        assertEquals(listOf(причина), команда.first().path("unmet").map { it.asText() }, "разрыв жив — критерий не выполнен")
+
+        // Разрыв жив: одним движением не закрыть, только с причиной — и она в записи.
+        val отказ = router.handle("POST", "/v2/assignments/$код/done", п, """{"author":"petrova"}""", инженер)!!
+        assertEquals(409, отказ.code)
+        assertEquals(listOf(причина), отказ.body.path("unmet").map { it.asText() })
+        val закрыто = router.handle("POST", "/v2/assignments/$код/done", п, """{"author":"petrova","reason":"заказчик сторону не назвал, ждём письма"}""", инженер)!!
         assertEquals(200, закрыто.code)
+        assertEquals("заказчик сторону не назвал, ждём письма", закрыто.body.path("closed_over").path("reason").asText())
         assertEquals("done", закрыто.body.path("status").asText())
         assertEquals("done", store.byCode(область, код)!!.status)
         assertTrue(мостик().path("team").first().path("done").asBoolean(), "закрытое поручение видно ведущему")
@@ -394,7 +405,7 @@ class BridgeRoutesTest {
 
         // Закрытое поручение из рабочего листа уходит: специалист не пишет отчётов.
         val код = поручения[0].path("code").asText()
-        router.handle("POST", "/v2/assignments/$код/done", п, null, инженер)
+        router.handle("POST", "/v2/assignments/$код/done", п, """{"reason":"сдано на словах, проверим на обзоре"}""", инженер)
         val после = router.handle("GET", "/v2/mywork", п + mapOf("login" to "petrova"), null)!!.body
         assertEquals(1, после.path("assignments").size())
         assertEquals("2026-11-24", после.path("assignments")[0].path("due_date").asText())
