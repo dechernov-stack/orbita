@@ -16,6 +16,7 @@
 // с сервера готовыми; здесь они только показываются.
 import { useEffect, useState } from 'react'
 import { ConfirmBox, useConfirm } from '../ui/Confirm'
+import { JointPanel } from './joint'
 import {
   api, ServerRefusal,
   type FactRow, type ResearchAccepted, type ResearchPlace, type ResearchTask,
@@ -440,6 +441,8 @@ export function ResearchPanel({ project, trigger, onChanged, место }: {
                   </div>
                 </>
               )}
+
+              {задача && <JointPanel project={project} task={задача.id} автор={автор} onChanged={перечитать} />}
 
               {итог && (
                 <>

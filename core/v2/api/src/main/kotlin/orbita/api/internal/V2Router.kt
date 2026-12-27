@@ -68,6 +68,8 @@ class V2Router(
     private val budgetRoutes: BudgetRoutes? = null,
     /** Проверка качества шага (ЗАДАНИЕ-ПРОВЕРКА-КАЧЕСТВА-ШАГА); null — сборка без неё. */
     private val qualityRoutes: QualityRoutes? = null,
+    /** Совместное исследование: стоит в цепочке до исследования полноты. */
+    private val jointResearchRoutes: JointResearchRoutes? = null,
 ) {
 
     /**
@@ -147,6 +149,7 @@ class V2Router(
             ?: externalModelRoutes?.handle(method, path, query)
             ?: synthesisRoutes?.handle(method, path, query, body)
             ?: reconcileRoutes?.handle(method, path, query, body)
+            ?: jointResearchRoutes?.handle(method, path, query, body, actor)
             ?: researchRoutes?.handle(method, path, query, body)
             ?: verifyRoutes?.handle(method, path, query, body, actor)
             ?: bridgeRoutes?.handle(method, path, query, body, actor)

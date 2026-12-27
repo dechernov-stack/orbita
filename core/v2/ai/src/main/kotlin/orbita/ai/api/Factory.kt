@@ -196,6 +196,22 @@ object AiFactory {
         return orbita.ai.internal.ProjectBudget(store, цены, orbita.ai.internal.BudgetConfig.fromEnv(defaultModel()), mapper)
     }
 
+    /**
+     * Совместное исследование: ответы нескольких исполнителей разных компаний
+     * на вопросы задачи исследования; модели, которых система спрашивает сама, —
+     * `ORBITA_AI_RESEARCH_MODELS` (через запятую, «компания/модель»).
+     */
+    fun jointResearch(
+        store: EntityStore,
+        links: orbita.kernel.api.LinkRegistry?,
+        research: orbita.knowledge.api.Research,
+        intake: Intake,
+        service: AiService?,
+        mapper: ObjectMapper = ObjectMapper(),
+        models: List<String> = System.getenv("ORBITA_AI_RESEARCH_MODELS").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotBlank() },
+    ): JointResearch = orbita.ai.internal.JointResearchService(store, links, research, intake, service, models, mapper)
+
     /** Проверка качества шага: правила сцен и роли-линзы через службу вызовов. */
     fun quality(
         store: EntityStore,

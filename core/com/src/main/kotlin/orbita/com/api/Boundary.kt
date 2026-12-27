@@ -443,6 +443,9 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             bridgeRoutes = мостикМаршруты,
             budgetRoutes = orbita.api.internal.BudgetRoutes(бюджетВызовов, mapper, orbita.ai.api.AiFactory.provider()),
             qualityRoutes = orbita.api.internal.QualityRoutes(проверкаКачества, движок, mapper),
+            jointResearchRoutes = orbita.api.internal.JointResearchRoutes(
+                store, orbita.ai.api.AiFactory.jointResearch(store, links, исследование, знания, служба, mapper), mapper,
+            ),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),
             jobs = очередьРазбора,

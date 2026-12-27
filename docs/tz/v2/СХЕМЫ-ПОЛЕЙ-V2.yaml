@@ -4261,6 +4261,65 @@ kinds:
     label: Когда
   export: —
   engine: новый
+- n: 291
+  code: research_answer
+  name: ответ исполнителя совместного исследования
+  layer: L2
+  born_in: 3,4,5,7,12,точки
+  status_model: null
+  fields:
+  - name: task
+    type: ref research_task
+    required: true
+    note: 'задача исследования, на вопросы которой ответ (ЗАДАНИЕ-СОВМЕСТНОЕ-ИССЛЕДОВАНИЕ)'
+    label: Задача
+  - name: executor
+    type: str
+    required: true
+    note: 'кто ответил: ассистент, модель, специалист — словами человека'
+    label: Исполнитель
+  - name: company
+    type: str
+    required: true
+    note: 'компания исполнителя: вопрос покрыт, когда утверждения со ссылкой пришли от двух разных компаний (метод foresight)'
+    label: Компания
+  - name: mode
+    type: enum[live,carried]
+    required: true
+    note: 'live — система спросила модель сама (бюджет); carried — ответ принёс человек'
+    label: Как получен
+  - name: model
+    type: str
+    required: false
+    note: ''
+    label: Модель
+  - name: material
+    type: ref material
+    required: true
+    note: 'ответ целиком — материал ранга «сомнительный»: разбор и подтверждение источников идут общим путём'
+    label: Материал
+  - name: coverage
+    type: '[{q*:int,claims*:int,sourced*:int,not_found:bool}]'
+    required: true
+    note: 'по вопросам задачи (номер с 1): утверждений, из них со ссылкой на источник; «не найдено» — ответ сказал, что открытые источники молчат'
+    label: Покрытие
+  - name: sourced_total
+    type: int
+    required: true
+    note: 'утверждений со ссылкой во всём ответе — для сигнала «хватит» (прирост последнего ответа)'
+    label: Со ссылкой всего
+  - name: author
+    type: ref account
+    required: true
+    note: ''
+    label: Кто внёс
+  - name: at
+    type: ts
+    required: true
+    note: ''
+    label: Когда
+  export: —
+  engine: новый
 versioning_rules:
 - правка поля → новая версия объекта (автор, valid_from); старая остаётся
 - правка после baseline → только с basis; помета after_baseline_changed; связи объекта → suspect
@@ -4467,6 +4526,9 @@ field_rules:
   status_labels: метки статусной модели вида — в enum_labels под ключом <вид>.status (requirement.status и т.д.)
   ref_labels: у полей-ссылок на справочники (method_catalog, unit, qos_class) метка значения — имя записи справочника; enum_labels для них не нужен
 enum_labels:
+  research_answer.mode:
+    live: спросила система
+    carried: принёс человек
   quality_check.verdict:
     enough: достаточно
     rework: доработать
