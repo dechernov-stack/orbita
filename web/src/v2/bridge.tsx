@@ -49,8 +49,39 @@ export function BridgeScreen({ project, onGo }: {
   if (!вид) return <div className="v2-panel" data-why="работа"><h3>Мостик</h3><div className="v2-empty">Читаю фазу…</div></div>
 
   const т = вид.route.gate
+  const шаг = вид.next
   return (
     <div className="v2-bridge">
+      {/* 0 · Следующий шаг: одно действие крупно; очередь и маршрут — под ним. */}
+      {шаг && (
+        <div className="v2-panel v2-step" data-why="следующий-клик">
+          <h3>Сейчас{шаг.scene_title && <span className="v2-cnt">сцена {шаг.scene} · {шаг.scene_title}</span>}</h3>
+          <div className="v2-step__do">{шаг.do}</div>
+          {шаг.why && <div className="v2-step__line"><b>Зачем:</b> {шаг.why}</div>}
+          {шаг.now && <div className="v2-step__line"><b>Сейчас не хватает:</b> {шаг.now}</div>}
+          {шаг.result && <div className="v2-step__line"><b>Что получится:</b> {шаг.result}</div>}
+          <div className="v2-step__line">
+            <b>Кто:</b> {шаг.who.role_title}{шаг.who.assignee ? ` · поручено ${шаг.who.assignee}` : ''}
+          </div>
+          <div className="v2-step__act">
+            <button type="button" className="v2-btn v2-btn--primary" title={шаг.why_this}
+              onClick={() => onGo(шаг.action.where)}>
+              {шаг.action.label}
+            </button>
+          </div>
+          {шаг.also.length > 0 && (
+            <div className="v2-step__also">
+              {шаг.also.map((з) => (
+                <div key={з.way} className="v2-step__line">
+                  <span>{з.do}</span>{' '}
+                  <button type="button" className="v2-link" onClick={() => onGo(з.where)}>{з.label}</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 1 · Маршрут одной строкой: где фаза, где мы и что ближе всего. */}
       <div className="v2-panel" data-why="следующий-клик">
         <div className="v2-bridge__route">

@@ -53,8 +53,37 @@ export interface Сигнал {
   where: Куда
 }
 
+/** Способ сделать шаг: одна кнопка и место, куда она ведёт. */
+export interface ДействиеШага {
+  way: string
+  label: string
+  where: Куда
+  /** У запасного пути — его собственный текст. */
+  do?: string
+}
+
+/** Следующий шаг: одно действие, выбранное сервером по правилам, без модели. */
+export interface Шаг {
+  rule: string
+  /** Почему именно этот шаг — словами сервера. */
+  why_this: string
+  scene: string
+  scene_title: string
+  check: string
+  do: string
+  why: string
+  /** Чего не хватает сейчас — словами движка. */
+  now?: string
+  result: string
+  who: { role: string; role_title: string; assignee?: string }
+  action: ДействиеШага
+  also: ДействиеШага[]
+}
+
 export interface Мостик {
   project: string
+  /** Один следующий шаг — над очередью и маршрутом. */
+  next?: Шаг
   route: {
     phase: string
     scene: { key: string; title: string }

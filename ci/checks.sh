@@ -24,6 +24,7 @@ echo "== шаблоны SEMP/OpsCon/ICD (из БП-PA и ДОКУМЕНТЫ-2) =
 echo "== шаблоны FAD/FA (из поставки) ==" ; python3 tools/v2/gen_document_templates.py --check
 echo "== полка единиц (из справочника, пакет 07) ==" ; python3 tools/v2/gen_units_shelf.py --check
 echo "== сид словаря (из истин и полок) ==" ; python3 tools/v2/gen_glossary_seed.py --check
+echo "== слова следующего шага ==" ; python3 tools/v2/validate_next_steps.py
 echo "== схемы =="              ; python3 tools/validate_schemas.py
 echo "== трассировка ТЗ =="     ; python3 tools/validate_trace.py
 echo "== эталоны против схем ==" ; python3 tools/validate_spec_schema.py
