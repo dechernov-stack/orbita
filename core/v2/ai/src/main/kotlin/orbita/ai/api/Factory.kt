@@ -163,6 +163,17 @@ object AiFactory {
     fun provider(): String =
         System.getenv("ORBITA_AI_PROVIDER")?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: "anthropic"
 
+    /**
+     * Настроен ли канал живых вызовов: ключ есть, а у OpenRouter названа и
+     * модель по умолчанию. Нет — служба работает закрытым контуром, и
+     * следующий шаг не зовёт туда, где нужна модель.
+     */
+    fun configured(env: (String) -> String? = System::getenv): Boolean {
+        val ключ = env("ORBITA_AI_KEY")?.isNotBlank() == true
+        val openrouter = env("ORBITA_AI_PROVIDER")?.trim()?.lowercase() == "openrouter"
+        return ключ && (!openrouter || env("ORBITA_AI_MODEL")?.isNotBlank() == true)
+    }
+
     /** Транспорт по умолчанию: выбранный поставщик с тремя попытками при перегрузке. */
     fun transport(mapper: ObjectMapper = ObjectMapper()): Transport =
         if (provider() == "openrouter") RetryingTransport(orbita.ai.internal.OpenRouterTransport(mapper))

@@ -52,6 +52,9 @@ class NextStepTest {
     /** Сегодня — фиксировано: сроки и просрочку считает сервер, и тест не зависит от календаря. */
     private val сегодня = LocalDate.parse("2026-09-23")
 
+    /** Канал живых вызовов: тест переключает его, как стенд без ключа и с ключом. */
+    private var ии = true
+
     private val рп = Actor("chernov", "Чернов Д.", setOf("lead", "da_review"))
     private val инженер = Actor("petrova", "Петрова М.", setOf("specialist"))
 
@@ -106,12 +109,14 @@ class NextStepTest {
                 models = ModelsFactory.models(store, mapper),
                 today = { сегодня },
                 intake = orbita.knowledge.api.KnowledgeFactory.intake(store, links, mapper),
+                ai = { ии },
             ),
         )
     }
 
     @BeforeTest
     fun чисто() {
+        ии = true
         TestDbV2.очистить()
         router.handle("POST", "/v2/projects", emptyMap(), """{"name":"Шаг","code":"$проект","author":"Чернов Д."}""")
         router.handle(
@@ -245,5 +250,30 @@ class NextStepTest {
         assertEquals("proposals", ш.path("action").path("way").asText(), "есть предложенное — сначала принять его")
         assertTrue(ш.path("do").asText().contains("2"), "сколько предложено — числом сервера")
         assertEquals("knowledge", ш.path("action").path("where").path("section").asText())
+    }
+
+    @Test
+    fun `без модели шаг не зовёт читать документ — ведёт к ручному вводу и говорит почему`() {
+        store.create(
+            "SD-0001", "material", область, "2",
+            mapper.createObjectNode().put("title", "Записка миссии").put("text", "Мониторинг паводков в Сибири"), провенанс,
+        )
+        assertEquals("read", шаг().path("action").path("way").asText(), "с моделью — прочитать непрочитанный документ")
+
+        ии = false
+        val ш = шаг()
+        assertEquals("intent_accepted", ш.path("check").asText())
+        assertEquals("manual", ш.path("action").path("way").asText(), "без модели чтение кончится отказом — ввести вручную")
+        val способы = (listOf(ш.path("action")) + ш.path("also").toList()).map { it.path("way").asText() }
+        assertTrue(способы.none { it in setOf("read", "material", "helper") }, "способов с моделью нет: $способы")
+        assertTrue(ш.path("why_this").asText().contains("вызовы ИИ на стенде не включены"), ш.path("why_this").asText())
+
+        замысел()
+        val стороны = шаг()
+        assertEquals("stakeholders_min:3", стороны.path("check").asText())
+        assertTrue(
+            (listOf(стороны.path("action")) + стороны.path("also").toList()).any { it.path("way").asText() == "research" },
+            "исследование внешним исполнителем модели стенда не требует — остаётся",
+        )
     }
 }

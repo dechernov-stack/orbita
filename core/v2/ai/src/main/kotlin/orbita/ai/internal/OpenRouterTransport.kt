@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import orbita.ai.api.Answer
+import orbita.ai.api.ChannelNotConfigured
 import orbita.ai.api.ProviderUnavailable
 import orbita.ai.api.Tool
 import orbita.ai.api.ToolHandler
@@ -119,10 +120,10 @@ class OpenRouterTransport(
     }
 
     private fun модель(явная: String?): String = явная?.takeIf { it.isNotBlank() } ?: defaultModel
-        ?: throw ProviderUnavailable("канал OpenRouter не настроен: нет ORBITA_AI_MODEL — назовите модель по умолчанию, например «компания/модель»")
+        ?: throw ChannelNotConfigured("канал OpenRouter не настроен: нет ORBITA_AI_MODEL — назовите модель по умолчанию, например «компания/модель»")
 
     private fun ключ(): String = key?.takeIf { it.isNotBlank() }
-        ?: throw ProviderUnavailable(
+        ?: throw ChannelNotConfigured(
             "канал OpenRouter не настроен: нет ORBITA_AI_KEY. Живые вызовы недоступны — работайте пакетом либо задайте ключ",
         )
 

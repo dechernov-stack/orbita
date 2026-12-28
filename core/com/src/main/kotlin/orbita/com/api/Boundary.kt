@@ -453,6 +453,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             budget = бюджетВызовов,
             quality = проверкаКачества,
             helpers = { p, сцена -> помощники.forScene(p, сцена) },
+            ai = { orbita.ai.api.AiFactory.configured() },
         )
         return orbita.api.internal.V2Router(
             store, links, движок, полки, знания, постановка, mapper, волна3, волна4,

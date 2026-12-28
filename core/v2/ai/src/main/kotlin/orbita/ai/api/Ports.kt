@@ -32,7 +32,13 @@ data class Answer(
 )
 
 /** Канал недоступен: ключа нет, провайдер перегружен, поток оборван. */
-class ProviderUnavailable(reason: String) : RuntimeException(reason)
+open class ProviderUnavailable(reason: String) : RuntimeException(reason)
+
+/**
+ * Канал не настроен: на стенде нет ключа или модели. Это состояние стенда, а
+ * не минуты, — повтор его не пройдёт, и обёртка с повторами отдаёт его сразу.
+ */
+class ChannelNotConfigured(reason: String) : ProviderUnavailable(reason)
 
 /**
  * Транспорт к модели. Подменяется в тестах: сеть в тесте не нужна, а
