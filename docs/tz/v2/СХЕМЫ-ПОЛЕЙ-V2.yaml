@@ -340,6 +340,16 @@ kinds:
     required: false
     note: 'роли и шкалы экспертизы рода миссии для запросов в foresight (§3.5)'
     label: Роли экспертизы
+  - name: references
+    type: '[{name*:str,year:int,facts*:text,source*:text}]'
+    required: false
+    note: 'аналоги: прошлые миссии этого рода с ключевыми числами и источником — опора оценок ведущего (§3.2); без источника аналог не принимается'
+    label: Аналоги
+  - name: origin
+    type: str
+    required: false
+    note: 'профиль проекта (§3.4): код проекта, в котором ведущий собрал профиль с РП; пусто — полка библиотеки из поставки'
+    label: Откуда профиль
   export: —
   engine: менять
 - n: 7
@@ -4752,6 +4762,11 @@ kinds:
     required: false
     note: 'что машина отбила у модели поимённо: вид без формы, ссылка вне проекта, число без допущений'
     label: Отбито
+  - name: profile_draft
+    type: '{name:str,match:str,note:text,parts:[{key*:str,part*:enum[context,trade_space,analyses,budgets,expertise,references,composition,work],value*:any,words:text,assumptions:text,state*:enum[pending,accepted,rejected]}]}'
+    required: false
+    note: 'черновик профиля новой миссии (§3.4, этап Э4): части принимаются галками и становятся профилем проекта'
+    label: Черновик профиля
   export: —
   engine: новый
 - n: 298
@@ -5125,6 +5140,19 @@ enum_labels:
     pm: руководитель проекта
     guide: ведущий
   guide_session.proposals.state:
+    pending: ждёт решения
+    accepted: принято
+    rejected: отклонено
+  guide_session.profile_draft.parts.part:
+    context: что за миссия
+    trade_space: оси вариантов
+    analyses: анализы рода миссии
+    budgets: бюджеты
+    expertise: роли экспертизы
+    references: аналоги
+    composition: каркас состава
+    work: каркас работ
+  guide_session.profile_draft.parts.state:
     pending: ждёт решения
     accepted: принято
     rejected: отклонено

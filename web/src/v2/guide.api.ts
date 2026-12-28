@@ -37,10 +37,20 @@ export interface Разговор {
   proposals: ПредложениеВедущего[]
   expertise?: НаЭкспертизу[]
   refused?: string[]
+  profile_draft?: ЧерновикПрофиля
   pending: number
   accepted?: { key: string; record: string; basis: string }[]
   failed?: { key: string; error: string }[]
 }
+export interface ЧастьПрофиля {
+  key: string
+  part: 'context' | 'trade_space' | 'analyses' | 'budgets' | 'expertise' | 'references'
+  words: string
+  assumptions?: string
+  state: 'pending' | 'accepted' | 'rejected'
+}
+export interface ЧерновикПрофиля { name: string; match?: string; note?: string; parts: ЧастьПрофиля[] }
+
 export interface КраткоРазговор { code: string; author: string; scene: string; turns: number; pending: number; last: string }
 
 const q = (project: string) => `?project=${encodeURIComponent(project)}`
@@ -56,4 +66,10 @@ export const ведущийApi = {
     вызов<Разговор>(`/guide/sessions/${code}/accept${q(project)}`, пост({ keys, author })),
   отклонить: (project: string, code: string, keys: string[], author: string) =>
     вызов<Разговор>(`/guide/sessions/${code}/reject${q(project)}`, пост({ keys, author, reason: '' })),
+  собратьПрофиль: (project: string, code: string, author: string) =>
+    вызов<Разговор>(`/guide/sessions/${code}/profile${q(project)}`, пост({ author })),
+  принятьПрофиль: (project: string, code: string, keys: string[], author: string, replace: boolean) =>
+    вызов<Разговор>(`/guide/sessions/${code}/profile/accept${q(project)}`, пост({ keys, author, replace })),
+  отклонитьПрофиль: (project: string, code: string, keys: string[], author: string) =>
+    вызов<Разговор>(`/guide/sessions/${code}/profile/reject${q(project)}`, пост({ keys, author })),
 }

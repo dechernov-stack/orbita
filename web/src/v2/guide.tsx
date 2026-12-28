@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
 import { ведущийApi, type НаЭкспертизу, type Разговор } from './guide.api'
 import { экспертизаApi } from './expertise.api'
+import { ЧерновикПрофиляПанель } from './profiledraft'
 
 export function GuidePanel({ project, автор, onChanged }: { project: string; автор: string; onChanged?: () => void }) {
   const [разговор, setРазговор] = useState<Разговор | null>(null)
@@ -135,6 +136,10 @@ export function GuidePanel({ project, автор, onChanged }: { project: string
                 </li>
               ))}</ul>
             </div>
+          )}
+          {разговор && (
+            <ЧерновикПрофиляПанель key={`${разговор.code}-${разговор.profile_draft?.parts.length ?? 0}`} project={project} разговор={разговор} кто={кто}
+              onГотово={(р) => { получено(р); onChanged?.() }} onОтказ={setОтказ} />
           )}
           {(разговор?.refused ?? []).length > 0 && (
             <details>

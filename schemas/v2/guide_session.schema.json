@@ -237,6 +237,73 @@
     },
     "refused": {
       "description": "[str] что машина отбила у модели поимённо: вид без формы, ссылка вне проекта, число без допущений"
+    },
+    "profile_draft": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "match": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "part": {
+                "enum": [
+                  "context",
+                  "trade_space",
+                  "analyses",
+                  "budgets",
+                  "expertise",
+                  "references",
+                  "composition",
+                  "work"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "object",
+                  "array",
+                  "null"
+                ]
+              },
+              "words": {
+                "type": "string"
+              },
+              "assumptions": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "rejected"
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "part",
+              "value",
+              "state"
+            ]
+          }
+        }
+      },
+      "description": "черновик профиля новой миссии (§3.4, этап Э4): части принимаются галками и становятся профилем проекта"
     }
   },
   "required": [

@@ -11,9 +11,11 @@ fun EntityStore.projectMissionClass(project: String): Entity? {
         ?: list(area, "project").firstOrNull()
     val selected = passport?.doc?.path("mission_class")?.asText("")?.trim().orEmpty()
     if (selected.isEmpty()) return null
-    return list(Area.Library, "mission_class").firstOrNull {
-        it.status != "cancelled" && (it.code.equals(selected, true) || it.doc.path("name").asText("").equals(selected, true))
-    }
+    fun совпал(e: Entity) = e.status != "cancelled" && (e.code.equals(selected, true) || e.doc.path("name").asText("").equals(selected, true))
+    // Профиль проекта (§3.4, Э4) — первым: ведущий собрал его с РП для миссии,
+    // которой в библиотеке нет. Полка библиотеки — из поставки.
+    return list(area, "mission_class").firstOrNull { совпал(it) }
+        ?: list(Area.Library, "mission_class").firstOrNull { совпал(it) }
 }
 
 /** Видимые проекту полки. Старые поставки без меток остаются общими.
@@ -21,6 +23,12 @@ fun EntityStore.projectMissionClass(project: String): Entity? {
  * В паспортах встречаются и код класса, и отображаемое имя.
  */
 fun EntityStore.projectShelves(project: String, kind: String): List<Entity> {
+    // Каркасы профиля проекта (Э4): ведущий собрал их с РП для миссии, которой
+    // в библиотеке нет, — они первыми, чужой каркас библиотеки ей не подходит.
+    if (kind in КАРКАСЫ_ПРОФИЛЯ) {
+        val свои = list(Area.Project(project), kind).filter { it.status != "cancelled" }
+        if (свои.isNotEmpty()) return свои
+    }
     val mission = projectMissionClass(project)
     val tag = mission?.let { "mission:" + it.code }
     val available = list(Area.Library, kind).filter { row ->
@@ -37,3 +45,6 @@ fun EntityStore.projectShelves(project: String, kind: String): List<Entity> {
     ) return available.filter { row -> row.doc.path("tags").any { it.asText() == tag } }
     return available
 }
+
+/** Каркасы, которые профиль проекта может нести сам (Э4): состав, работы, стыки, архитектура, модели. */
+val КАРКАСЫ_ПРОФИЛЯ = setOf("pbs_template", "wbs_template", "interface_template", "architecture_template", "model_template")
