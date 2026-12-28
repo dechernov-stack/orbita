@@ -2142,7 +2142,7 @@ kinds:
   engine: есть
 - n: 51
   code: constellation_variant
-  name: вариант построения
+  name: вариант концепции
   layer: L3
   born_in: 7, A6
   status_model: null
@@ -2152,10 +2152,15 @@ kinds:
     required: true
     note: ''
     label: Наименование
+  - name: parameters
+    type: '[{axis*:str,value*,unit:str}]'
+    required: false
+    note: 'значения осей варианта из профиля миссии (mission_class.trade_space, КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.2, этап Э2); маршрут сверяет оси, перечни и единицы'
+    label: Параметры
   - name: subgroups
     type: '[{usage*→component_usage(КА),pattern*:enum[walker_delta,walker_star,sso],altitude*,inclination?:measure,ltan?:measure*,planes*,per_plane*}] ≥1'
-    required: true
-    note: наклонение для Walker, ЛВУ для ССО — одно из двух
+    required: false
+    note: 'строй орбитальной группировки — форма орбитального профиля; при орбитальных осях выводится из parameters. Наклонение для Walker, ЛВУ для ССО — одно из двух'
     label: Подгруппы
   - name: working
     type: bool
@@ -2164,7 +2169,7 @@ kinds:
     label: В работе
   export: AoA
   engine: есть
-  note: 'вариант = строение (подгруппы: орбиты, плоскости, число КА) + рабочий флаг; его показатели — метрики (вид metric), значения — прогонами моделей'
+  note: 'вариант концепции = значения осей профиля миссии (у орбитального профиля — строй подгруппами) + рабочий флаг; его показатели — метрики (вид metric), значения — прогонами моделей; код вида прежний, чтобы записи проектов не переносить'
 - n: 52
   code: baseline_concept
   name: базовая концепция

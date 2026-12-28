@@ -11,6 +11,7 @@ import {
   type TechnologyRow, type WbsOffer, type WbsRow,
 } from './api'
 import { RiskRegistry, useВехи } from './risks'
+import { ЕслиАнализ } from './profile'
 
 
 /** Сцена 10 — технологии: TRL, разрыв, план созревания. */
@@ -169,7 +170,7 @@ export function Risks({ project }: { project: string }) {
   return (
     <>
       <RiskRegistry project={project} />
-      <Debris project={project} />
+      <ЕслиАнализ project={project} анализ="oda"><Debris project={project} /></ЕслиАнализ>
     </>
   )
 }

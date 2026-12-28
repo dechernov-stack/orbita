@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import orbita.kernel.api.Area
 import orbita.kernel.api.Channel
 import orbita.kernel.api.EntityStore
+import orbita.kernel.api.projectMissionClass
 import orbita.kernel.api.Provenance
 import orbita.models.api.Impact
 import orbita.models.api.Models
@@ -25,6 +26,8 @@ class ModelRoutes(
     private val programmatics: Programmatics,
     private val mapper: ObjectMapper = ObjectMapper(),
 ) {
+    /** Оси варианта концепции — из профиля проекта (Э2). */
+    private val оси = ConceptAxes(store, mapper)
 
     fun handle(method: String, path: String, query: Map<String, String>, body: String?): V2Router.Ответ? = when {
         method == "GET" && path == "/v2/models" -> модели(требуется(query, "project"))
@@ -53,6 +56,13 @@ class ModelRoutes(
             свёртка(требуется(query, "project"), query["kind"] ?: "mass", query["gate"] ?: "MCR")
 
         method == "GET" && path == "/v2/variants" -> сравнение(требуется(query, "project"))
+
+        // Оси варианта концепции — экрану формы: что вводить, решает профиль миссии.
+        method == "GET" && path == "/v2/variants/axes" -> V2Router.Ответ(200, оси.view(требуется(query, "project")))
+
+        // Профиль миссии проекта (Э1): класс, анализы, бюджеты, оси, роли
+        // экспертизы — экрану (что показывать) и ведущему (с чем сравнивать).
+        method == "GET" && path == "/v2/profile" -> V2Router.Ответ(200, профиль(требуется(query, "project")))
 
         // Варианты и пороги заводятся каналом: сравнение читало их с
         // первого дня волны 4, а завести было нечем — сцене 7 нечего было
@@ -217,8 +227,25 @@ class ModelRoutes(
         return V2Router.Ответ(200, ответ)
     }
 
+    private fun профиль(проект: String): ObjectNode {
+        val класс = store.projectMissionClass(проект)
+        val у = mapper.createObjectNode()
+        if (класс == null) return у.putNull("mission_class").put("note", "у проекта не выбран класс миссии: условия шаблона все, оси вариантов орбитальные")
+        у.put("mission_class", класс.code).put("name", класс.doc.path("name").asText(класс.code))
+        класс.doc.path("prompt_context").asText("").takeIf { it.isNotBlank() }?.let { у.put("context", it) }
+        listOf("analyses", "budgets", "trade_space", "expertise", "mandatory_models").forEach { поле ->
+            у.set<JsonNode>(поле, класс.doc.path(поле).takeIf { it.isArray } ?: mapper.createArrayNode())
+        }
+        return у
+    }
+
     /**
-     * Завести вариант построения с его показателями.
+     * Завести вариант концепции с его показателями.
+     *
+     * Чем варианты различаются, говорит профиль миссии (`trade_space`):
+     * значения осей — полем `parameters`, они сверяются с осями проекта.
+     * Орбитальная подгруппа (`subgroups`) — прежняя форма строя: её можно
+     * назвать прямо, а при орбитальных осях она выводится из параметров.
      *
      * Показатели лежат В ВАРИАНТЕ, а не отдельными сущностями: они не
      * живут без него и правятся вместе с ним одной версией. Порог —
@@ -229,16 +256,23 @@ class ModelRoutes(
         val имя = тело.path("name").asText("")
         require(имя.isNotBlank()) { "у варианта построения нет имени" }
         val показатели = тело.path("metrics")
-        val подгруппы = тело.path("subgroups")
+        val параметры = тело.path("parameters").takeIf { it.isArray && it.size() > 0 }
+        параметры?.let { п ->
+            val беды = оси.problems(проект, п)
+            require(беды.isEmpty()) { "параметры варианта: " + беды.joinToString("; ") }
+        }
+        val выведенная = параметры?.let { оси.subgroup(it) }
+        val подгруппы = тело.path("subgroups").takeIf { it.isArray && it.size() > 0 }
+            ?: выведенная?.let { mapper.createArrayNode().add(it) } ?: тело.path("subgroups")
         // Показатели нужны СРАВНЕНИЮ, а не самому варианту: §2 отчёта о
         // концепции миссии печатает имя и подгруппы, и требовать показатель
         // ради строки документа значило бы заставлять выдумывать число.
         // Пустой вариант всё же отказывается: без подгрупп и без показателей
         // это имя без содержания.
         require(
-            (показатели.isArray && показатели.size() > 0) || (подгруппы.isArray && подгруппы.size() > 0),
+            (показатели.isArray && показатели.size() > 0) || (подгруппы.isArray && подгруппы.size() > 0) || параметры != null,
         ) {
-            "вариант пуст: назовите подгруппы (строй, высота, плоскости) или хотя бы один показатель"
+            "вариант пуст: назовите значения осей профиля, подгруппы строя или хотя бы один показатель"
         }
         показатели.forEach { м ->
             require(м.path("key").asText("").isNotBlank() && м.path("value").isNumber) {
@@ -247,6 +281,10 @@ class ModelRoutes(
         }
         val документ = тело.deepCopy<ObjectNode>()
         документ.remove(listOf("code", "author", "project"))
+        параметры?.let { документ.set<JsonNode>("parameters", оси.normalized(проект, it)) }
+        if (подгруппы.isArray && подгруппы.size() > 0 && !тело.path("subgroups").let { it.isArray && it.size() > 0 }) {
+            документ.set<JsonNode>("subgroups", подгруппы)
+        }
         val код = тело.path("code").asText("")
             .ifBlank { следующийКод(область, "constellation_variant", "VAR") }
         val создано = store.create(

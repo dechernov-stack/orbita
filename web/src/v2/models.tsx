@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Budget, type ModelRow, type VariantRow } from './api'
 import { ДействиеМодели } from './modelrun'
 import { ИконКнопка } from './ui/iconbutton'
+import { ФормаПоОсям, орбитальные, useОсиВарианта } from './variantaxes'
 
 const ТОЧКИ = ['MCR', 'SRR', 'SDR', 'PDR']
 
@@ -315,6 +316,17 @@ function Rollup({ свёртка, величина, точка, onВеличин
  * Показатель необязателен: §2 отчёта печатает имя и подгруппы, а сравнение —
  * другое дело. Выдумывать число ради строки документа не нужно.
  */
+/**
+ * Какую форму показать, решает профиль миссии (Э2): орбитальные оси — форма
+ * строя, другие оси — поле на ось профиля.
+ */
+function ВариантПоПрофилю({ project, onЗаведён }: { project: string; onЗаведён: () => void }) {
+  const оси = useОсиВарианта(project)
+  if (оси === null) return <div className="v2-empty">Читаю оси вариантов…</div>
+  if (оси.axes.length > 0 && !орбитальные(оси)) return <ФормаПоОсям project={project} оси={оси} onЗаведён={onЗаведён} />
+  return <ФормаВарианта project={project} onЗаведён={onЗаведён} />
+}
+
 function ФормаВарианта({ project, onЗаведён }: { project: string; onЗаведён: () => void }) {
   const [занято, setЗанято] = useState(false)
   const [отказ, setОтказ] = useState<string | null>(null)
@@ -455,7 +467,7 @@ export function Variants({ project }: { project: string }) {
         метрики»), а показатели нужны сравнению: без них вариант в документ всё равно идёт.
       </div>
 
-      {открыта && <ФормаВарианта project={project} onЗаведён={() => { setОткрыта(false); перечитать() }} />}
+      {открыта && <ВариантПоПрофилю project={project} onЗаведён={() => { setОткрыта(false); перечитать() }} />}
 
       {строки !== null && все.length === 0 ? (
         <div className="v2-empty">
