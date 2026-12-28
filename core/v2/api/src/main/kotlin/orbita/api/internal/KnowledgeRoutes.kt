@@ -252,7 +252,11 @@ class KnowledgeRoutes(
                 503,
                 mapper.createObjectNode()
                     .put("error", "живой разбор недоступен: ${e.message}")
-                    .put("what_to_do", "повторите позже либо вставьте разбор пакетом"),
+                    .put(
+                        "what_to_do",
+                        if (e is orbita.ai.api.ChannelNotConfigured) "вызовы ИИ на стенде не включены: введите вручную либо вставьте разбор пакетом"
+                        else "повторите позже либо вставьте разбор пакетом",
+                    ),
             )
         }
     }

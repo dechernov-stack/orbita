@@ -20,6 +20,10 @@
 //
 // Слова шагов — данные (`next-steps.json`), не код: шаг без слов показывает
 // заголовок условия из шаблона и способ «вручную».
+//
+// Если вызовы ИИ на стенде не включены, способы, которым нужна модель
+// (прочитать документ, положить документ ради чтения, помощник шага), не
+// предлагаются: шаг не зовёт туда, где будет отказ (репетиция 28.12, Н1).
 package orbita.api.internal
 
 import com.fasterxml.jackson.databind.JsonNode
@@ -45,6 +49,8 @@ class NextStep(
     private val quality: orbita.ai.api.Quality? = null,
     /** Помощник сцены (ЗАДАНИЕ-ПОМОЩНИКИ-НА-ШАГАХ): название и что делает; null — у сцены его нет. */
     private val helpers: ((project: String, scene: String) -> Pair<String, String>?)? = null,
+    /** Настроен ли канал живых вызовов; нет — способы с моделью не предлагаются. */
+    private val ai: () -> Boolean = { true },
 ) {
 
     /** Способ закрыть условие, уже проверенный на данных проекта. */
@@ -190,7 +196,9 @@ class NextStep(
         val перечень = данные.path("ways").map { it.asText() }.ifEmpty { listOf("manual") }
         val ключСцены = сцена?.key ?: условие.sourceScene
 
-        val способы = перечень.mapNotNull { вид ->
+        val сМоделью = ai()
+        val безМодели = перечень.filter { сМоделью || it !in НУЖНА_МОДЕЛЬ }
+        val способы = безМодели.mapNotNull { вид ->
             when (вид) {
                 "proposals" -> предложения(проект, ключСцены, виды)?.let { (n, запуск) ->
                     Способ(вид, подставить(способ(вид).path("do").asText(""), mapOf("noun" to существительное, "n" to n.toString())),
@@ -225,7 +233,8 @@ class NextStep(
         return шаг(
             правило = if (сцена == null) "gate_criterion" else "scene_condition",
             почему = "первое невыполненное условие $где: «${условие.title}»" +
-                (if (держит) "; оно держит ближайшую точку «${точка!!.title}»" else ""),
+                (if (держит) "; оно держит ближайшую точку «${точка!!.title}»" else "") +
+                (if (безМодели.size < перечень.size) "; вызовы ИИ на стенде не включены — способ без модели" else ""),
             сцена = сцена, условие = условие,
             что = способы.first().текст,
             зачем = данные.path("why").asText(""),
@@ -346,6 +355,13 @@ class NextStep(
 
     companion object {
         private val МЕТКА = Regex("\\{([a-z_]+)}")
+
+        /**
+         * Способы, которые без живой модели упираются в отказ: чтение документа
+         * и помощник шага зовут модель, а положенный документ без чтения
+         * условия не закрывает.
+         */
+        val НУЖНА_МОДЕЛЬ = setOf("read", "material", "helper")
 
         fun читатьСлова(mapper: ObjectMapper): JsonNode =
             NextStep::class.java.getResourceAsStream("/orbita/api/next-steps.json")?.use { mapper.readTree(it) }

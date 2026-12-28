@@ -9,6 +9,7 @@ package orbita.ai.internal
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import orbita.ai.api.Answer
+import orbita.ai.api.ChannelNotConfigured
 import orbita.ai.api.ProviderUnavailable
 import orbita.ai.api.Transport
 import java.net.URI
@@ -52,7 +53,7 @@ class HttpTransport(
 
     override fun ask(prompt: String, model: String?, maxTokens: Int?, schema: JsonNode?): Answer {
         val ключ = key?.takeIf { it.isNotBlank() }
-            ?: throw ProviderUnavailable(
+            ?: throw ChannelNotConfigured(
                 "прямой канал не настроен: нет ORBITA_AI_KEY. Живой разбор недоступен — " +
                     "работайте пакетом либо задайте ключ",
             )
@@ -125,7 +126,7 @@ class HttpTransport(
         handler: orbita.ai.api.ToolHandler,
     ): Answer {
         val ключ = key?.takeIf { it.isNotBlank() }
-            ?: throw ProviderUnavailable("прямой канал не настроен: нет ORBITA_AI_KEY")
+            ?: throw ChannelNotConfigured("прямой канал не настроен: нет ORBITA_AI_KEY")
         val модель = model ?: defaultModel
         val сообщения = mapper.createArrayNode()
         сообщения.addObject().put("role", "user").put("content", prompt)
@@ -289,7 +290,8 @@ class HttpTransport(
 /**
  * Перегрузка модели — состояние минуты, а не отказ работы: три попытки с
  * паузами 2 · 4 · 8 секунд. Вызов идемпотентен — в модель до акцепта
- * человеком ничего не пишется. Отказ по ключу или форме не повторяется.
+ * человеком ничего не пишется. Отказ по ключу или форме не повторяется:
+ * ненастроенный канал (нет ключа, нет модели) отдаётся с первой попытки.
  */
 class RetryingTransport(
     private val inner: Transport,
@@ -306,6 +308,8 @@ class RetryingTransport(
         for (попытка in паузыМс.indices) {
             try {
                 return инструментальный.askWithTools(prompt, model, maxTokens, schema, tools, handler)
+            } catch (e: ChannelNotConfigured) {
+                throw e
             } catch (e: ProviderUnavailable) {
                 последняя = e
                 if (попытка < паузыМс.size - 1) спать(паузыМс[попытка])
@@ -319,6 +323,8 @@ class RetryingTransport(
         for (попытка in паузыМс.indices) {
             try {
                 return inner.ask(prompt, model, maxTokens, schema)
+            } catch (e: ChannelNotConfigured) {
+                throw e
             } catch (e: ProviderUnavailable) {
                 последняя = e
                 if (попытка < паузыМс.size - 1) спать(паузыМс[попытка])
