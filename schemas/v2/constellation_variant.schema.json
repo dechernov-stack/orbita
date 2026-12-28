@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kis.local/schemas/v2/constellation_variant.schema.json",
   "title": "constellation_variant",
-  "description": "вариант построения — вид 51 слоя L3. Сцена рождения: 7, A6. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "description": "вариант концепции — вид 51 слоя L3. Сцена рождения: 7, A6. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -90,6 +90,35 @@
     "name": {
       "type": "string"
     },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "axis": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "object",
+              "array",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "axis",
+          "value"
+        ]
+      },
+      "description": "значения осей варианта из профиля миссии (mission_class.trade_space, КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.2, этап Э2); маршрут сверяет оси, перечни и единицы"
+    },
     "subgroups": {
       "type": "array",
       "items": {
@@ -151,7 +180,7 @@
           "per_plane"
         ]
       },
-      "description": "наклонение для Walker, ЛВУ для ССО — одно из двух"
+      "description": "строй орбитальной группировки — форма орбитального профиля; при орбитальных осях выводится из parameters. Наклонение для Walker, ЛВУ для ССО — одно из двух"
     },
     "working": {
       "type": "boolean"
@@ -169,7 +198,6 @@
     "created_at",
     "updated_at",
     "name",
-    "subgroups",
     "working"
   ]
 }

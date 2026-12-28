@@ -107,19 +107,21 @@ class StepHelpersTest {
 
         критерий("revisit_h", "периодичность, ч")
         критерий("launch_cost", "стоимость запуска, млн ₽")
-        assertEquals("Варианты построения", помощники.forScene(проект, "7")?.first)
+        assertEquals("Варианты концепции", помощники.forScene(проект, "7")?.first)
         assertTrue(помощник("7", "aoa").path("ready").asBoolean())
         ответ = """{"items":[
-          {"name":"V1 · 24 КА Walker","pattern":"walker_delta","altitude":550,"inclination":82,"planes":4,"per_plane":6,
+          {"name":"V1 · 24 КА Walker","parameters":[{"axis":"pattern","value":"walker_delta"},{"axis":"altitude","value":550},{"axis":"inclination","value":82},{"axis":"planes","value":4},{"axis":"per_plane","value":6}],
            "metrics":[{"key":"revisit_h","value":2.5,"unit":"ч"},{"key":"launch_cost","value":1800,"unit":"млн ₽"}],
            "weakness":"дорогой запуск четырьмя пусками","why":"закрывает G-1","assumptions":"периодичность по аналогу ICEYE","refs":["G-1","C-1"]},
-          {"name":"V2 · ССО","pattern":"sso","altitude":600,"inclination":97,"planes":2,"per_plane":6,
+          {"name":"V2 · ССО","parameters":[{"axis":"pattern","value":"sso"},{"axis":"altitude","value":600},{"axis":"inclination","value":97},{"axis":"planes","value":2},{"axis":"per_plane","value":6}],
            "metrics":[{"key":"revisit_h","value":6}],"why":"дёшево","assumptions":"прикидка","refs":["C-1"]},
-          {"name":"V3 · со своим баллом","pattern":"sso","altitude":600,"inclination":97,"planes":2,"per_plane":6,
+          {"name":"V3 · со своим баллом","parameters":[{"axis":"pattern","value":"sso"},{"axis":"altitude","value":600},{"axis":"inclination","value":97},{"axis":"planes","value":2},{"axis":"per_plane","value":6}],
            "metrics":[{"key":"revisit_h","value":6},{"key":"launch_cost","value":900},{"key":"score","value":7}],"assumptions":"прикидка","refs":[]},
-          {"name":"V4 · чужая ссылка","pattern":"sso","altitude":600,"inclination":97,"planes":2,"per_plane":6,
+          {"name":"V4 · чужая ссылка","parameters":[{"axis":"pattern","value":"sso"},{"axis":"altitude","value":600},{"axis":"inclination","value":97},{"axis":"planes","value":2},{"axis":"per_plane","value":6}],
            "metrics":[{"key":"revisit_h","value":6},{"key":"launch_cost","value":900}],"assumptions":"прикидка","refs":["G-99"]},
-          {"name":"V5 · без допущений","pattern":"sso","altitude":600,"inclination":97,"planes":2,"per_plane":6,
+          {"name":"V6 · чужая ось","parameters":[{"axis":"pattern","value":"sso"},{"axis":"orbit_shape","value":"ellipse"}],
+           "metrics":[{"key":"revisit_h","value":6},{"key":"launch_cost","value":900}],"assumptions":"прикидка","refs":[]},
+          {"name":"V5 · без допущений","parameters":[{"axis":"pattern","value":"sso"},{"axis":"altitude","value":600},{"axis":"inclination","value":97},{"axis":"planes","value":2},{"axis":"per_plane","value":6}],
            "metrics":[{"key":"revisit_h","value":6},{"key":"launch_cost","value":900}],"assumptions":"","refs":[]}
         ]}"""
         val прогон = ок("POST", "/v2/helpers/aoa/run", """{"scene":"7"}""")
@@ -130,6 +132,7 @@ class StepHelpersTest {
         assertTrue("не из критериев проекта: score" in отбито, отбито)
         assertTrue("ссылки вне среза: G-99" in отбито, отбито)
         assertTrue("нет допущений" in отбито, отбито)
+        assertTrue("ось «orbit_shape» не из профиля миссии" in отбито, "оси — из профиля, без класса — орбитальные: $отбито")
         assertTrue("критериев сравнения 2" in прогон.path("summary").asText())
 
         val код = прогон.path("code").asText()
@@ -138,6 +141,9 @@ class StepHelpersTest {
         assertEquals("допущение до точки internal_review", принят.path("accepted").first().path("basis").asText())
         val вариант = store.byCode(область, запись)!!
         assertEquals(2, вариант.doc.path("metrics").size(), "показатели по обоим критериям — та же запись, что у формы")
+        assertEquals(5, вариант.doc.path("parameters").size(), "значения всех осей")
+        assertEquals("km", вариант.doc.path("parameters").first { it.path("axis").asText() == "altitude" }.path("unit").asText(), "единица оси дописана")
+        assertEquals("walker_delta", вариант.doc.path("subgroups").first().path("pattern").asText(), "орбитальные оси — подгруппа строя выведена для ОСЗ и отчёта")
         assertEquals("assumption", Sourcing.records(store, проект)[запись]?.doc?.path("way")?.asText(), "оценка модели — допущение, а не факт")
         assertEquals(0, ок("GET", "/v2/helpers/runs/$код").path("pending").asInt())
         assertFailsWith<IllegalStateException>("решённое не принимается второй раз") {

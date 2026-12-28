@@ -329,12 +329,15 @@ class StepHelpers(
     private fun критерии(project: String): List<Entity> =
         живые(project, "criterion").filter { it.doc.path("key").asText("").isNotBlank() }
 
-    // --- сцена 7 и A6: варианты построения по одним метрикам ---------------------
+    // --- сцена 7 и A6: варианты концепции по осям профиля и одним метрикам -------
+
+    /** Оси варианта — из профиля миссии проекта (Э2); без профиля — орбитальные. */
+    private val оси by lazy { ConceptAxes(store, mapper) }
 
     private fun вариантыAoA() = Рецепт(
         key = "aoa",
-        title = "Варианты построения",
-        что = "предложит 2–3 варианта построения с оценкой по всем критериям проекта — сравнимые по одним метрикам",
+        title = "Варианты концепции",
+        что = "предложит 2–3 варианта концепции по осям профиля миссии с оценкой по всем критериям проекта — сравнимые по одним метрикам",
         scenes = setOf("7", "A6"),
         вид = "constellation_variant",
         путь = "/v2/variants",
@@ -350,7 +353,14 @@ class StepHelpers(
                 строки += "критерий ${к.doc.path("key").asText()} — ${к.doc.path("title").asText()}; хуже, если ${if (к.doc.path("worse_if").asText("greater") == "greater") "больше" else "меньше"}" +
                     (к.doc.path("threshold").takeIf { it.isNumber }?.let { "; порог ${it.asDouble()}" } ?: "; порог TBR")
             }
-            варианты.forEach { в -> строки += "вариант ${в.code} «${в.doc.path("name").asText()}»: ${в.doc.path("subgroups")} показатели ${в.doc.path("metrics")}" }
+            оси.of(p).оси.forEach { о ->
+                строки += "ось ${о.ключ} — ${о.имя}" + (if (о.единица.isNotBlank()) " [${о.единица}]" else "") +
+                    (if (о.значения.isNotEmpty()) ": ${о.значения.joinToString(" · ")}" else ": число")
+            }
+            варианты.forEach { в ->
+                val строение = в.doc.path("parameters").takeIf { it.isArray && it.size() > 0 } ?: в.doc.path("subgroups")
+                строки += "вариант ${в.code} «${в.doc.path("name").asText()}»: $строение показатели ${в.doc.path("metrics")}"
+            }
             val ключи = критерии.map { it.doc.path("key").asText() }
             val неполные = варианты.filter { в -> ключи.any { к -> в.doc.path("metrics").none { it.path("key").asText() == к } } }
             Срез(
@@ -363,24 +373,21 @@ class StepHelpers(
                 помеха = if (критерии.isEmpty()) "критериев сравнения нет: назовите их (помощник «Критерии сравнения» или форма сцены 4) — без них варианты не сравнить" else null,
             )
         },
-        задача = "Предложи 2–3 варианта построения системы, ЗАМЕТНО разных по архитектуре (строй, высота, число плоскостей), " +
-            "и оцени каждый по ВСЕМ критериям из среза — тем же ключам, без пропусков и без своих критериев. " +
+        задача = "Предложи 2–3 варианта концепции системы, ЗАМЕТНО разных по осям профиля миссии из среза, " +
+            "задай каждому значения ВСЕХ осей и оцени каждый по ВСЕМ критериям из среза — тем же ключам, без пропусков и без своих критериев. " +
             "Слабое место варианта назови честно.",
         поля = listOf(
             Поле("name", "string", "имя варианта, например «V2 · 36 КА в шести плоскостях»"),
-            Поле("pattern", "string", "строй: walker_delta · walker_star · sso"),
-            Поле("altitude", "number", "высота орбиты, км"),
-            Поле("inclination", "number", "наклонение, градусы"),
-            Поле("planes", "integer", "число плоскостей"),
-            Поле("per_plane", "integer", "КА в плоскости"),
+            Поле("parameters", "array_object", "значения осей: [{axis — ключ оси из среза, value — значение из перечня оси или число в её единице}] — по ВСЕМ осям"),
             Поле("metrics", "array_object", "показатели: [{key — ключ критерия из среза, value — число, unit}] — по ВСЕМ критериям"),
             Поле("weakness", "string", "слабое место варианта"),
         ),
         разобрать = { p, срез, у ->
             val имя = строка(у, "name").ifBlank { throw Отбито("нет имени") }
             if (живые(p, "constellation_variant").any { it.doc.path("name").asText().equals(имя, ignoreCase = true) }) throw Отбито("такой вариант уже есть")
-            val строй = строка(у, "pattern")
-            if (строй !in setOf("walker_delta", "walker_star", "sso")) throw Отбито("строй «$строй» не из перечня walker_delta · walker_star · sso")
+            val параметры = у.path("parameters")
+            if (!параметры.isArray || параметры.isEmpty) throw Отбито("не названы значения осей профиля миссии")
+            оси.problems(p, параметры, полно = true).takeIf { it.isNotEmpty() }?.let { throw Отбито(it.joinToString("; ")) }
             val ключи = критерии(p).map { it.doc.path("key").asText() }
             val метрики = у.path("metrics").associate { it.path("key").asText("") to it }
             val лишние = метрики.keys - ключи.toSet()
@@ -388,9 +395,8 @@ class StepHelpers(
             val нет = ключи.filter { it !in метрики }
             if (нет.isNotEmpty()) throw Отбито("не по всем критериям — нет ${нет.joinToString(", ")}: такой вариант не сравнить")
             val тело = mapper.createObjectNode().put("name", имя).put("working", false)
-            тело.putArray("subgroups").addObject().put("pattern", строй)
-                .put("altitude", число(у, "altitude", "высота")).put("inclination", число(у, "inclination", "наклонение"))
-                .put("planes", число(у, "planes", "число плоскостей").toInt()).put("per_plane", число(у, "per_plane", "КА в плоскости").toInt())
+            // Подгруппу строя при орбитальных осях выведет маршрут вариантов — тот же, что у формы РП.
+            тело.set<JsonNode>("parameters", оси.normalized(p, параметры))
             val м = тело.putArray("metrics")
             ключи.forEach { к -> м.addObject().put("key", к).put("value", число(метрики.getValue(к), "value", "показатель $к")).put("unit", метрики.getValue(к).path("unit").asText("")) }
             тело.put("notes", "слабое место: ${строка(у, "weakness").ifBlank { "не названо" }}")
