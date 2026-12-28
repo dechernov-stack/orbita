@@ -16,6 +16,7 @@ import { useАвтор } from './research'
 import { DecisionsPanel } from './decisions'
 import { TrialPanel } from './trial'
 import { SourcesPanel } from './sources'
+import { GuidePanel } from './guide'
 
 /** Учётки проекта — пикеру исполнителя у кнопки «Поручить». */
 type Учётка = { login: string; display_name: string }
@@ -185,6 +186,9 @@ export function BridgeScreen({ project, onGo: уйти }: {
           ))}
         </div>
       )}
+
+      {/* 1б · Ведущий по методике (Э3): разговор по шагу и записи галками. */}
+      <GuidePanel project={project} автор={автор} onChanged={перечитать} />
 
       {/* 1в · Решения: диспут на выборе и оценки специалистов раундами. */}
       <DecisionsPanel project={project} автор={автор} фокус={фокус} />

@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kis.local/schemas/v2/guide_session.schema.json",
+  "title": "guide_session",
+  "description": "разговор с ведущим — вид 297 слоя L2. Сцена рождения: любая. СГЕНЕРИРОВАНО tools/v2/gen_schemas.py из docs/tz/v2/СХЕМЫ-ПОЛЕЙ-V2.yaml — руками не править",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "стабильный внутренний"
+    },
+    "code": {
+      "type": "string",
+      "description": "человеческий, переименуемый"
+    },
+    "kind": {
+      "type": "string",
+      "description": "ссылка на вид: kind"
+    },
+    "area": {
+      "enum": [
+        "library",
+        "project:id"
+      ]
+    },
+    "born_in": {
+      "type": "string",
+      "description": "ссылка на вид: scene проектная область; библиотека — null"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum по статусной модели вида"
+    },
+    "version": {
+      "type": "integer",
+      "description": "битемпорально"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "enum": [
+            "manual",
+            "package",
+            "service",
+            "shelf",
+            "import",
+            "example"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "description": "ссылка на вид: account"
+        },
+        "source": {
+          "type": "string",
+          "description": "ссылка на сущность"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "author"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "не печатается"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "author": {
+      "type": "string",
+      "description": "ссылка на вид: account руководитель проекта, который ведёт разговор; решает и принимает тоже он"
+    },
+    "scene": {
+      "type": "string",
+      "description": "сцена, на которой начат разговор; дальше ведущий идёт за следующим шагом сервера"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "pm",
+              "guide"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "role",
+          "text"
+        ]
+      },
+      "description": "ходы разговора: реплика РП и ответ ведущего; note — итог вызова словами (отбито, модель недоступна)"
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "turn": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "assumptions": {
+            "type": "string"
+          },
+          "refs": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "object",
+              "array",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ]
+          },
+          "record": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "key",
+          "turn",
+          "title",
+          "target_kind",
+          "body",
+          "state"
+        ]
+      },
+      "description": "предложения записей: body — тело ручной формы вида; принятие идёт той же формой и объявляет допущение до ближайшей точки (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.3)"
+    },
+    "expertise": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "turn": {
+            "type": "integer"
+          },
+          "object": {
+            "type": "string"
+          },
+          "question_class": {
+            "enum": [
+              "trl",
+              "cost",
+              "schedule",
+              "feasibility",
+              "risk"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn",
+          "object",
+          "question_class",
+          "question"
+        ]
+      },
+      "description": "что ведущий предлагает поставить на экспертизу (§3.5): несущая оценка без основания, держит точку; сам запрос — решение РП"
+    },
+    "refused": {
+      "description": "[str] что машина отбила у модели поимённо: вид без формы, ссылка вне проекта, число без допущений"
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "kind",
+    "area",
+    "born_in",
+    "status",
+    "version",
+    "provenance",
+    "created_at",
+    "updated_at",
+    "author"
+  ]
+}

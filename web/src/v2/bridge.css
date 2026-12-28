@@ -45,3 +45,11 @@
 .v2-trial__panel summary { cursor: pointer; }
 .v2-helper { padding: var(--pad-s) 0; border-top: 1px solid var(--line); }
 .v2-helper__run { padding-top: var(--pad-s); }
+
+/* Ведущий по методике (Э3): разговор слева, предложения справа. */
+.v2-guide { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+.v2-guide__talk { display: flex; flex-direction: column; gap: 8px; }
+.v2-guide__pm, .v2-guide__guide { padding: 6px 10px; border-radius: 6px; }
+.v2-guide__pm { background: var(--v2-surface-2, rgba(0, 0, 0, 0.04)); }
+.v2-guide__guide { border-left: 3px solid var(--v2-accent, currentColor); }
+.v2-guide__talk textarea { flex: 1; min-width: 0; }
