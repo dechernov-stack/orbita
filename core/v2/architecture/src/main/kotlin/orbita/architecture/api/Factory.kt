@@ -6,6 +6,7 @@ import orbita.architecture.internal.ArchitectureChecks
 import orbita.architecture.internal.EntityArchitecture
 import orbita.readiness.api.ExtraChecks
 import orbita.kernel.api.EntityStore
+import orbita.kernel.api.projectMissionClass
 import orbita.kernel.api.LinkRegistry
 
 object ArchitectureFactory {
@@ -28,5 +29,5 @@ object ArchitectureFactory {
 
     /** Условия ворот сцены 7: состав, развёртывание, базовая концепция. */
     fun gateChecks(store: EntityStore, architecture: Architecture): ExtraChecks =
-        ArchitectureChecks(store, architecture)
+        ArchitectureChecks(store, architecture) { project -> store.projectMissionClass(project)?.doc }
 }

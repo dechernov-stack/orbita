@@ -23,6 +23,7 @@ import orbita.mod.store.StoredObject
 import orbita.bal.VisibilityPrecompute
 import orbita.net.LoRaWanAdapter
 import orbita.net.validateAdapterContract
+import orbita.kernel.api.projectMissionClass
 import orbita.out.DemandViews
 import orbita.out.Matrices
 import orbita.out.MaturityReports
@@ -219,6 +220,12 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             // Шип G: после KDP-A проект живёт по шаблону Phase A — он записан в
             // проекте решением точки, а экземпляры сцены аванпроекта — по
             // узлам состава нужного вида.
+            // Профиль проекта (класс миссии): какие анализы рода миссии он
+            // называет — условия шаблона с полем profile видны только при них.
+            profileAnalyses = { p ->
+                store.projectMissionClass(p)?.doc?.path("analyses")
+                    ?.mapNotNull { it.path("key").asText("").ifBlank { null } }?.toSet()
+            },
             phaseTemplateOf = { p ->
                 записиТочек.phaseTemplateOf(p) ?: run {
                     // Проекты, прошедшие KDP-A до шипа G: шаблон фазы не записан —

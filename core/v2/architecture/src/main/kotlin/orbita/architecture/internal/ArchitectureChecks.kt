@@ -12,6 +12,8 @@ import orbita.readiness.api.ExtraChecks
 class ArchitectureChecks(
     private val store: EntityStore,
     private val architecture: Architecture,
+    /** Профиль проекта — документ его класса миссии; null — класс не выбран. */
+    private val профиль: (String) -> com.fasterxml.jackson.databind.JsonNode? = { null },
 ) : ExtraChecks {
 
     override fun of(project: String, check: String): CheckResult? {
@@ -185,6 +187,17 @@ class ArchitectureChecks(
                     else -> CheckResult.ok
                 }
             }
+            // A5: бюджеты рода миссии к точке — из профиля проекта (класс миссии),
+            // а не перечнем в шаблоне: у полигона лунохода бюджеты другие.
+            "profile_budgets" -> {
+                val точки = (аргумент ?: "").split(",").map { it.trim() }.filter { it.isNotBlank() }
+                val класс = профиль(project)
+                    ?: return CheckResult.no("у проекта не выбран класс миссии: бюджеты берутся из его профиля")
+                val виды = класс.path("budgets").filter { it.path("gate").asText("") in точки }
+                    .map { it.path("kind").asText("") }.filter { it.isNotBlank() }.distinct()
+                if (виды.isEmpty()) CheckResult.ok
+                else of(project, "budgets_min:" + виды.joinToString(","))
+            }
             // A5: логические компоненты развёрнуты (желательно — сцену не держит).
             "logical_components_deployed" -> {
                 val лк = живые(область, "logical_component")
@@ -215,6 +228,18 @@ class ArchitectureChecks(
                         CheckResult.no("отклонённый вариант без причины: протокол решения неполон")
                     else -> CheckResult.ok
                 }
+            }
+            // A6: обязательные модели рода миссии к точкам — из профиля проекта
+            // (`mandatory_models` класса). Раньше перечень М1/М2а/М3а/М6 стоял в
+            // шаблоне и требовался от любого проекта, у ДЗЗ тоже.
+            "profile_models_verified" -> {
+                val точки = (аргумент ?: "").split(",").map { it.trim() }.filter { it.isNotBlank() }
+                val класс = профиль(project)
+                    ?: return CheckResult.no("у проекта не выбран класс миссии: обязательные модели берутся из его профиля")
+                val коды = класс.path("mandatory_models").filter { it.path("gate").asText("") in точки }
+                    .map { it.path("model_code").asText("") }.filter { it.isNotBlank() }.distinct()
+                if (коды.isEmpty()) CheckResult.ok
+                else of(project, "model_runs_verified:" + коды.joinToString(","))
             }
             // A6: обязательные модели дали ответ и верифицированы.
             "model_runs_verified" -> {

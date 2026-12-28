@@ -79,6 +79,13 @@ class TemplateProcessEngine(
      * Пусто — сцена одна и держится словами «узлов нет».
      */
     private val экземпляры: ((String, String) -> List<Pair<String, String>>)? = null,
+    /**
+     * Анализы рода миссии из профиля проекта (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ
+     * §3.1): условие выхода с полем `profile` видно, только если профиль
+     * называет этот анализ — ОСЗ у орбитальной группировки есть, у полигона
+     * лунохода нет. null — профиля нет, условия шаблона все, как прежде.
+     */
+    private val анализыПрофиля: ((String) -> Set<String>?)? = null,
 ) : ProcessEngine {
 
     private val шаблоныПроектов = mutableMapOf<String, String>()
@@ -146,6 +153,11 @@ class TemplateProcessEngine(
         док.path("lanes").forEach { д -> д.path("activities").forEach { собрать(it) } }
 
         val начатые = mutableSetOf<String>()
+        val анализы = анализыПрофиля?.invoke(project)
+        fun применимо(условие: JsonNode): Boolean {
+            val анализ = условие.path("profile").asText("")
+            return анализ.isBlank() || анализы == null || анализ in анализы
+        }
 
         /** Одна сцена шаблона в виде: ключ, подстановка `{node}` в условия и заголовки. */
         fun вид(сцена: JsonNode, ключ: String, узелКод: String?, узелИмя: String?): SceneView {
@@ -165,7 +177,7 @@ class TemplateProcessEngine(
                     "замечание «${з.text}» (${з.gate}) открыто — закройте его работой в этой сцене",
                 )
             }
-            val условияВыхода = сцена.path("exit").map { условие ->
+            val условияВыхода = сцена.path("exit").filter { применимо(it) }.map { условие ->
                 val проверка = усл(условие.path("check").asText())
                 val причина = проверить(project, проверка, прожитые, начатые, пройдены)
                 // Условие «желательно» (blocking: false) видно, но сцену не держит.
