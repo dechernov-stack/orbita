@@ -52,6 +52,16 @@ class ModelRoutes(
                 разобрать(body),
             )
 
+        // Виды бюджета проекта (Э2б): стандартные и свои из профиля миссии.
+        method == "GET" && path == "/v2/budget/kinds" -> {
+            val у = mapper.createObjectNode()
+            val м = у.putArray("items")
+            orbita.models.api.BudgetKinds.of(store, требуется(query, "project")).forEach { в ->
+                м.addObject().put("kind", в.kind).put("name", в.name).put("from_profile", в.fromProfile)
+                    .also { э -> э.putArray("keys").also { к -> в.keys.forEach { к.add(it) } } }
+            }
+            V2Router.Ответ(200, у)
+        }
         method == "GET" && path == "/v2/budget" ->
             свёртка(требуется(query, "project"), query["kind"] ?: "mass", query["gate"] ?: "MCR")
 

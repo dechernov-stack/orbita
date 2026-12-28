@@ -326,9 +326,9 @@ kinds:
     note: 'анализы рода миссии (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.2): условие шаблона с полем profile показывается, только если профиль называет его ключ — oda у орбитальных классов'
     label: Анализы рода миссии
   - name: budgets
-    type: '[{kind*:enum[mass,power,energy,link,dv,data,compute],gate*:str}]'
+    type: '[{kind*:str,gate*:str,name:text,keys:[str],unit:str}]'
     required: false
-    note: 'какие бюджеты сводятся к точке: условие profile_budgets:<точка> читает их отсюда; вид — из перечня budget.kind'
+    note: 'какие бюджеты сводятся к точке: условие profile_budgets:<точка> читает их отсюда. Вид — стандартный или свой; у своего вида keys — ключи параметров узлов, которые сворачиваются, name — имя словами (этап Э2б)'
     label: Бюджеты рода миссии
   - name: trade_space
     type: '[{axis*:str,name*:str,unit*:str,values:[str],note:text}]'
@@ -2557,9 +2557,9 @@ kinds:
   status_model: null
   fields:
   - name: kind
-    type: enum[mass,power,energy,link,dv,data,compute]
+    type: str
     required: true
-    note: ''
+    note: 'вид бюджета: стандартный (mass · power · energy · link · dv · data · compute) или названный профилем миссии проекта (mission_class.budgets, этап Э2б); маршрут записи сверяет вид с этим перечнем'
     label: Вид
   - name: root
     type: ref component
@@ -5128,14 +5128,6 @@ enum_labels:
     decided: решено людьми
     declined: отклонён
     failed: сбой
-  mission_class.budgets.kind:
-    mass: масса
-    power: мощность
-    energy: энергия
-    link: радиолиния
-    dv: характеристическая скорость
-    data: объём данных
-    compute: вычисления
   guide_session.turns.role:
     pm: руководитель проекта
     guide: ведущий
@@ -5564,14 +5556,6 @@ enum_labels:
   metric.direction:
     max: больше — лучше
     min: меньше — лучше
-  budget.kind:
-    mass: масса
-    power: мощность
-    energy: энергия
-    link: радиолиния
-    dv: характеристическая скорость
-    data: объём данных
-    compute: вычисления
   verification_event.result:
     pass: пройдено
     fail: не пройдено

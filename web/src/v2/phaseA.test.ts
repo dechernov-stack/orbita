@@ -87,7 +87,8 @@ describe('Phase A: сцена открывает реестр с отбором,
     expect(поверхности).toContain('b: { name: внешняя.name.trim(), ...(внешняя.owner ? { owner: внешняя.owner } : {}) }')
     expect(поверхности).toContain("внешняяСторона && !внешняя.name.trim() ? 'у внешней системы нет имени'")
     expect(вызовы).toContain('b_external: boolean')
-    expect(поверхности).toContain("api.kind('budget')")
+    // виды бюджета — стандартные и свои из профиля миссии, словами сервера (Э2б)
+    expect(поверхности).toContain('видыБюджета(project).then((о) => setВиды(о.items))')
     expect(поверхности).toContain("(вид?.enums?.type ?? []).map((т) =>")
   })
 

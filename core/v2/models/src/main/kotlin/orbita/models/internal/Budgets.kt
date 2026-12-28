@@ -56,7 +56,10 @@ internal class Budgets(
 
     fun свёртка(project: String, kind: String, gate: String): BudgetView {
         val область = Area.Project(project)
-        val ключи = ключиБюджета[kind] ?: emptyList()
+        // Ключи свёртки — из профиля миссии проекта, если он назвал вид (Э2б);
+        // иначе — стандартные. Высота — не вид бюджета, она здесь как рамка.
+        val ключи = orbita.models.api.BudgetKinds.of(store, project).firstOrNull { it.kind == kind }?.keys?.takeIf { it.isNotEmpty() }
+            ?: ключиБюджета[kind] ?: emptyList()
         // Узел-кандидат («рассмотрим как базовую») — не выбор: в свёртку
         // состава он не входит, пока не стал узлом состава.
         val кандидаты = store.list(область, "component").filter { it.doc.path("candidate").asBoolean(false) }.map { it.id }.toSet()

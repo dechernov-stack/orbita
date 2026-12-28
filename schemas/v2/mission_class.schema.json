@@ -170,17 +170,25 @@
         "type": "object",
         "properties": {
           "kind": {
-            "enum": [
-              "mass",
-              "power",
-              "energy",
-              "link",
-              "dv",
-              "data",
-              "compute"
-            ]
+            "type": "string"
           },
           "gate": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "keys": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "object",
+              "array",
+              "null"
+            ]
+          },
+          "unit": {
             "type": "string"
           }
         },
@@ -189,7 +197,7 @@
           "gate"
         ]
       },
-      "description": "какие бюджеты сводятся к точке: условие profile_budgets:<точка> читает их отсюда; вид — из перечня budget.kind"
+      "description": "какие бюджеты сводятся к точке: условие profile_budgets:<точка> читает их отсюда. Вид — стандартный или свой; у своего вида keys — ключи параметров узлов, которые сворачиваются, name — имя словами (этап Э2б)"
     },
     "trade_space": {
       "type": "array",

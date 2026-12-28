@@ -11,6 +11,12 @@ export interface ПрофильМиссии {
   analyses?: { key: string; name: string; gate: string }[]
 }
 
+/** Вид бюджета проекта: стандартный или свой из профиля миссии (Э2б). */
+export interface ВидБюджета { kind: string; name: string; keys: string[]; from_profile: boolean }
+
+export const видыБюджета = (project: string) =>
+  вызов<{ items: ВидБюджета[] }>(`/budget/kinds?project=${encodeURIComponent(project)}`)
+
 export const профильМиссии = (project: string) =>
   вызов<ПрофильМиссии>(`/profile?project=${encodeURIComponent(project)}`)
 

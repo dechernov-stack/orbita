@@ -68,10 +68,17 @@ class ArchRoutes(
             умолчания = mapOf("elements" to "[]"),
         )
         method == "GET" && path == "/v2/budgets" -> список(требуется(query, "project"), "budget", listOf("kind", "root", "reserve_policy"))
-        method == "POST" && path == "/v2/budgets" -> завестиЗапись(
-            требуется(query, "project"), разобрать(body), "budget", "BGT", "A5",
-            обязательные = listOf("kind", "root", "reserve_policy"), ссылки = mapOf("root" to "component"),
-        )
+        method == "POST" && path == "/v2/budgets" -> {
+            val проект = требуется(query, "project")
+            val тело = разобрать(body)
+            // Вид бюджета — стандартный или названный профилем миссии (Э2б).
+            val виды = orbita.models.api.BudgetKinds.of(store, проект).map { it.kind }
+            require(тело.path("kind").asText("") in виды) { "вид бюджета «${тело.path("kind").asText("")}» не из видов проекта: ${виды.joinToString(" · ")}" }
+            завестиЗапись(
+                проект, тело, "budget", "BGT", "A5",
+                обязательные = listOf("kind", "root", "reserve_policy"), ссылки = mapOf("root" to "component"),
+            )
+        }
         method == "GET" && path == "/v2/logical-components" -> список(требуется(query, "project"), "logical_component", listOf("name", "functions", "deployed_to"))
         method == "POST" && path == "/v2/logical-components" -> завестиЗапись(
             требуется(query, "project"), разобрать(body), "logical_component", "LC", "A5",
