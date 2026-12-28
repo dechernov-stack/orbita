@@ -4705,6 +4705,45 @@ kinds:
     label: Отбито
   export: —
   engine: новый
+- n: 297
+  code: guide_session
+  name: разговор с ведущим
+  layer: L2
+  born_in: любая
+  status_model: null
+  fields:
+  - name: author
+    type: ref account
+    required: true
+    note: 'руководитель проекта, который ведёт разговор; решает и принимает тоже он'
+    label: Кто ведёт
+  - name: scene
+    type: str
+    required: false
+    note: 'сцена, на которой начат разговор; дальше ведущий идёт за следующим шагом сервера'
+    label: Сцена
+  - name: turns
+    type: '[{n*:int,role*:enum[pm,guide],text*:text,scene:str,at:ts,note:text}]'
+    required: false
+    note: 'ходы разговора: реплика РП и ответ ведущего; note — итог вызова словами (отбито, модель недоступна)'
+    label: Ходы
+  - name: proposals
+    type: '[{key*:str,turn*:int,title*:text,target_kind*:str,body*:text,why:text,assumptions:text,refs:[str],state*:enum[pending,accepted,rejected],record:str,reason:text,by:str,at:ts}]'
+    required: false
+    note: 'предложения записей: body — тело ручной формы вида; принятие идёт той же формой и объявляет допущение до ближайшей точки (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.3)'
+    label: Предложения
+  - name: expertise
+    type: '[{turn*:int,object*:str,question_class*:enum[trl,cost,schedule,feasibility,risk],question*:text,why:text}]'
+    required: false
+    note: 'что ведущий предлагает поставить на экспертизу (§3.5): несущая оценка без основания, держит точку; сам запрос — решение РП'
+    label: На экспертизу
+  - name: refused
+    type: '[str]'
+    required: false
+    note: 'что машина отбила у модели поимённо: вид без формы, ссылка вне проекта, число без допущений'
+    label: Отбито
+  export: —
+  engine: новый
 versioning_rules:
 - правка поля → новая версия объекта (автор, valid_from); старая остаётся
 - правка после baseline → только с basis; помета after_baseline_changed; связи объекта → suspect
@@ -4950,6 +4989,19 @@ enum_labels:
     dv: характеристическая скорость
     data: объём данных
     compute: вычисления
+  guide_session.turns.role:
+    pm: руководитель проекта
+    guide: ведущий
+  guide_session.proposals.state:
+    pending: ждёт решения
+    accepted: принято
+    rejected: отклонено
+  guide_session.expertise.question_class:
+    trl: зрелость технологии
+    cost: стоимость
+    schedule: сроки
+    feasibility: реализуемость
+    risk: риск
   helper_run.proposals.state:
     pending: ждёт решения
     accepted: принято

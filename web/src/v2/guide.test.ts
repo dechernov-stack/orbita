@@ -1,0 +1,31 @@
+// Ведущий по методике (Э3): разговор на мостике, записи — галками через
+// ручные формы, экспертизу ведущий только называет. Слова и ворота — сервера.
+import { describe, expect, it } from 'vitest'
+import мостик from './bridge.tsx?raw'
+import ведущий from './guide.tsx?raw'
+import вызовы from './guide.api.ts?raw'
+
+describe('Ведущий по методике', () => {
+  it('стоит на мостике рядом со следующим шагом', () => {
+    expect(мостик).toContain('<GuidePanel project={project} автор={автор} onChanged={перечитать} />')
+  })
+
+  it('ход, принятие и отклонение — маршрутами сервера', () => {
+    expect(вызовы).toContain('/guide/sessions/${code}/say')
+    expect(вызовы).toContain('/guide/sessions/${code}/accept')
+    expect(вызовы).toContain('/guide/sessions/${code}/reject')
+  })
+
+  it('запертые кнопки называют причину', () => {
+    for (const м of ведущий.matchAll(/<button[^>]*disabled=\{[^}]*\}[^>]*>/g)) {
+      expect(м[0]).toContain('title=')
+    }
+    expect(ведущий).toContain("'напишите, что хотите сделать или спросить'")
+    expect(ведущий).toContain("'отметьте предложения галками'")
+  })
+
+  it('экспертизу ведущий называет, но не ставит сам', () => {
+    expect(ведущий).toContain('Стоит поставить на экспертизу')
+    expect(вызовы).not.toContain('/expertise')
+  })
+})
