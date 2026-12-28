@@ -137,6 +137,128 @@
     },
     "prompt_context": {
       "type": "string"
+    },
+    "analyses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gate": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "gate"
+        ]
+      },
+      "description": "анализы рода миссии (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.2): условие шаблона с полем profile показывается, только если профиль называет его ключ — oda у орбитальных классов"
+    },
+    "budgets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "mass",
+              "power",
+              "energy",
+              "link",
+              "dv",
+              "data",
+              "compute"
+            ]
+          },
+          "gate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "gate"
+        ]
+      },
+      "description": "какие бюджеты сводятся к точке: условие profile_budgets:<точка> читает их отсюда; вид — из перечня budget.kind"
+    },
+    "trade_space": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "axis": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "values": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "object",
+              "array",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "axis",
+          "name",
+          "unit"
+        ]
+      },
+      "description": "оси варианта концепции: в чём варианты этого рода миссии различаются (§3.2, этап Э2)"
+    },
+    "expertise": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "focus": {
+            "type": "string"
+          },
+          "scales": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "object",
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "title",
+          "focus"
+        ]
+      },
+      "description": "роли и шкалы экспертизы рода миссии для запросов в foresight (§3.5)"
     }
   },
   "required": [

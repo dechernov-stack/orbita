@@ -320,4 +320,39 @@ class PhaseAConditionsTest {
         assertTrue(после.passed, после.why)
         assertNotNull(записи.positions(проект, "SDR").path(позиции.first().path("artifact").asText()).path("verdict").asText())
     }
+
+    /** Класс миссии в библиотеке и в паспорте проекта — его профиль. */
+    private fun класс(код: String, тело: String) {
+        store.create(код, "mission_class", Area.Library, null, json(тело), п)
+        val паспорт = store.byCode(область, проект)!!
+        store.update(паспорт.id, (паспорт.doc.deepCopy() as com.fasterxml.jackson.databind.node.ObjectNode).put("mission_class", код), п)
+    }
+
+    @Test
+    fun `A5, A6 — модели и бюджеты берутся из профиля проекта, а не перечнем шаблона`() {
+        отказ("profile_models_verified:MCR,SDR", "не выбран класс миссии")
+        отказ("profile_budgets:SDR", "не выбран класс миссии")
+        класс(
+            "MC-T1",
+            """{"code":"MC-T1","name":"ДЗЗ проба","recommended_shelves":[],"default_constraints":[],
+                "mandatory_models":[{"model_code":"EO-M-ACCESS","gate":"MCR"},{"model_code":"EO-M-COST","gate":"KDP-B"}],
+                "budgets":[{"kind":"mass","gate":"SDR"},{"kind":"data","gate":"SDR"},{"kind":"power","gate":"PDR"}]}""",
+        )
+        val модели = условие("profile_models_verified:MCR,SDR")
+        assertFalse(модели.passed)
+        assertTrue(модели.why.orEmpty().contains("EO-M-ACCESS"), модели.why)
+        assertFalse(модели.why.orEmpty().contains("М1"), "моделей IoT профиль ДЗЗ не требует: ${модели.why}")
+        assertFalse(модели.why.orEmpty().contains("EO-M-COST"), "модель к KDP-B к SDR не требуется: ${модели.why}")
+        отказ("profile_budgets:SDR", "бюджетов нет: mass, data")
+        store.create("B-mass", "budget", область, "A5", json("""{"kind":"mass","root":"SYS","reserve_policy":"2 резерва"}"""), п)
+        store.create("B-data", "budget", область, "A5", json("""{"kind":"data","root":"SYS","reserve_policy":"2 резерва"}"""), п)
+        проход("profile_budgets:SDR")
+    }
+
+    @Test
+    fun `профиль без моделей и бюджетов к точке — условие не держит`() {
+        класс("MC-T2", """{"code":"MC-T2","name":"полигон проба","recommended_shelves":[],"default_constraints":[],"mandatory_models":[]}""")
+        проход("profile_models_verified:MCR,SDR")
+        проход("profile_budgets:SDR")
+    }
 }

@@ -58,6 +58,11 @@ import sys
 # Условие владельца → проверка словаря готовности. Порядок — как в поставке;
 # одно условие может читаться двумя проверками (список). `{node}` — узел
 # экземпляра сцены A4. Условие «желательно» — не держит сцену (blocking False).
+#
+# Род миссии — в профиле, а не в шаблоне (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.1):
+# обязательные модели и бюджеты читаются из класса миссии проекта
+# (`profile_models_verified`, `profile_budgets`), а условие с `profile` —
+# анализ рода миссии: движок показывает его, только если профиль его называет.
 ПРОВЕРКИ = {
     "A1": ["phase_points_dated", "scene_responsible_min:1", "phase_plan_started"],
     "A2": ["document_started:semp", "document_complete:semp:SRR"],
@@ -68,13 +73,14 @@ import sys
     ],
     "A5": [
         "each_segment_has_requirement", "no_carrierless_requirement:system", "each_system_requirement_derived",
-        "functions_allocated", "chains_realized", "budgets_min:mass,power,link",
+        "functions_allocated", "chains_realized",
+        {"check": "profile_budgets:SDR", "title": "бюджеты профиля миссии с двумя резервами против рамок"},
         {"check": "logical_components_deployed", "blocking": False},
     ],
-    "A6": ["variants_min:2", "baseline_concept_with_rejected", "model_runs_verified:М1,М2а,М3а,М6", "document_section_started:icd:§6"],
+    "A6": ["variants_min:2", "baseline_concept_with_rejected", {"check": "profile_models_verified:MCR,SDR", "title": "обязательные модели профиля миссии дали ответ и верифицированы"}, "document_section_started:icd:§6"],
     "A7": ["maturation_planned", "conditional_requirements_listed", "technology_fallback_named:4"],
     "A8": [["each_risk_has_owner", "each_risk_has_due_point"], "critical_risks_have_measures:12", "risks_due_closed:SRR"],
-    "A9": ["oda_compliant", "document_started:sma", "oda_normative_bound"],
+    "A9": [{"check": "oda_compliant", "profile": "oda"}, "document_started:sma", {"check": "oda_normative_bound", "profile": "oda"}],
     "A10": [["estimate_ranged", "estimate_method:parametric,bottom_up"], "wbs_paired", "estimate_includes_maturation", "plan_consistent_with_gates"],
     "A11": ["document_started:projectplan", "document_version_min:fa:2", "document_section_started:fa:§6"],
     "A12": [
@@ -333,12 +339,15 @@ def условия_выхода(ключ: str, поставка: dict) -> list[d
         for в in варианты:
             держит = True
             имя = в
+            профиль = None
             if isinstance(в, dict):
-                имя, держит = в["check"], в.get("blocking", True)
+                имя, держит, профиль = в["check"], в.get("blocking", True), в.get("profile")
+            заголовок = в.get("title", условие["note"]) if isinstance(в, dict) else условие["note"]
             out.append({
-                "check": имя, "title": условие["note"],
+                "check": имя, "title": заголовок,
                 "reads": {"kind": условие["kind"], "min": условие["min"], "where": условие.get("where")},
                 **({} if держит else {"blocking": False}),
+                **({"profile": профиль} if профиль else {}),
             })
     return out
 

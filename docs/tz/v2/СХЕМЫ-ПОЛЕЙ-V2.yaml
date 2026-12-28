@@ -320,6 +320,26 @@ kinds:
     required: false
     note: ''
     label: Контекст промпта
+  - name: analyses
+    type: '[{key*:str,name*:str,gate*:str,note:text}]'
+    required: false
+    note: 'анализы рода миссии (КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ §3.2): условие шаблона с полем profile показывается, только если профиль называет его ключ — oda у орбитальных классов'
+    label: Анализы рода миссии
+  - name: budgets
+    type: '[{kind*:enum[mass,power,energy,link,dv,data,compute],gate*:str}]'
+    required: false
+    note: 'какие бюджеты сводятся к точке: условие profile_budgets:<точка> читает их отсюда; вид — из перечня budget.kind'
+    label: Бюджеты рода миссии
+  - name: trade_space
+    type: '[{axis*:str,name*:str,unit*:str,values:[str],note:text}]'
+    required: false
+    note: 'оси варианта концепции: в чём варианты этого рода миссии различаются (§3.2, этап Э2)'
+    label: Оси вариантов
+  - name: expertise
+    type: '[{role*:str,title*:text,focus*:text,scales:[str]}]'
+    required: false
+    note: 'роли и шкалы экспертизы рода миссии для запросов в foresight (§3.5)'
+    label: Роли экспертизы
   export: —
   engine: менять
 - n: 7
@@ -4917,6 +4937,14 @@ enum_labels:
     document: документ
     expert: слово специалиста
     assumption: допущение
+  mission_class.budgets.kind:
+    mass: масса
+    power: мощность
+    energy: энергия
+    link: радиолиния
+    dv: характеристическая скорость
+    data: объём данных
+    compute: вычисления
   helper_run.proposals.state:
     pending: ждёт решения
     accepted: принято

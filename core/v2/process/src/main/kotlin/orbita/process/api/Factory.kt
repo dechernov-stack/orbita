@@ -30,6 +30,8 @@ object ProcessFactory {
         onTemplateOpened: ((String, String) -> Unit)? = null,
         /** Экземпляры сцены на узлы состава: проект · вид узла → (код, имя). */
         instances: ((String, String) -> List<Pair<String, String>>)? = null,
+        /** Анализы рода миссии из профиля проекта; null — профиля нет, условия шаблона все. */
+        profileAnalyses: ((String) -> Set<String>?)? = null,
     ): ProcessEngine = TemplateProcessEngine(
         шаблон = template,
         оценщик = evaluator,
@@ -45,5 +47,6 @@ object ProcessFactory {
         шаблонФазыПроекта = phaseTemplateOf,
         наОткрытиеШаблона = onTemplateOpened,
         экземпляры = instances,
+        анализыПрофиля = profileAnalyses,
     )
 }

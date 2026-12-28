@@ -748,8 +748,8 @@
           }
         },
         {
-          "check": "budgets_min:mass,power,link",
-          "title": "бюджеты с двумя резервами против рамок",
+          "check": "profile_budgets:SDR",
+          "title": "бюджеты профиля миссии с двумя резервами против рамок",
           "reads": {
             "kind": "budget",
             "min": 3,
@@ -957,8 +957,8 @@
           }
         },
         {
-          "check": "model_runs_verified:М1,М2а,М3а,М6",
-          "title": "четыре обязательных модели дали ответ и верифицированы",
+          "check": "profile_models_verified:MCR,SDR",
+          "title": "обязательные модели профиля миссии дали ответ и верифицированы",
           "reads": {
             "kind": "model_run",
             "min": 4,
@@ -1318,7 +1318,8 @@
             "kind": "debris_assessment",
             "min": 1,
             "where": "variant=baseline compliant_active&passive"
-          }
+          },
+          "profile": "oda"
         },
         {
           "check": "document_started:sma",
@@ -1336,7 +1337,8 @@
             "kind": "normative_basis",
             "min": 1,
             "where": "debris"
-          }
+          },
+          "profile": "oda"
         }
       ],
       "output": "Д8 ОСЗ · Д9 планы обеспечения (SMA)",
