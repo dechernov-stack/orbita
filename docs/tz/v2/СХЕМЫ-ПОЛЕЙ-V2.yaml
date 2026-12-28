@@ -4600,9 +4600,9 @@ kinds:
     note: 'версия записи, к которой дан источник: правка записи делает его устаревшим'
     label: Версия записи
   - name: way
-    type: enum[document,expert,assumption]
+    type: enum[document,expert,assumption,expertise]
     required: true
-    note: 'document — абзац материала с якорем; expert — слово специалиста, весит после его подтверждения; assumption — объявленное допущение с владельцем и точкой'
+    note: 'document — абзац материала с якорем; expert — слово специалиста, весит после его подтверждения; assumption — объявленное допущение с владельцем и точкой; expertise — карточка экспертизы foresight (КОНЦЕПЦИЯ §3.5): основание, когда оценку решили люди, до того — допущение'
     label: Чем подтверждено
   - name: material
     type: ref material
@@ -4654,6 +4654,16 @@ kinds:
     required: false
     note: 'чем подтвердится'
     label: Чем подтвердится
+  - name: expertise
+    type: ref expertise_request
+    required: false
+    note: 'для expertise: запрос экспертизы, чья карточка — основание'
+    label: Экспертиза
+  - name: expertise_status
+    type: enum[screening,with_experts,decided]
+    required: false
+    note: 'для expertise: этаж карточки на момент применения; основание — только decided'
+    label: Состояние экспертизы
   - name: author
     type: ref account
     required: true
@@ -4742,6 +4752,105 @@ kinds:
     required: false
     note: 'что машина отбила у модели поимённо: вид без формы, ссылка вне проекта, число без допущений'
     label: Отбито
+  export: —
+  engine: новый
+- n: 298
+  code: expertise_request
+  name: запрос экспертизы
+  layer: L2
+  born_in: любая
+  status_model: null
+  fields:
+  - name: object
+    type: str
+    required: true
+    note: 'код записи проекта, которую оценивают: технология, оценка стоимости, риск, вариант, пакет WBS'
+    label: Объект
+  - name: object_kind
+    type: str
+    required: true
+    note: ''
+    label: Вид объекта
+  - name: question_class
+    type: enum[trl,cost,schedule,feasibility,risk]
+    required: true
+    note: 'класс вопроса доп-ТЗ foresight §3.1'
+    label: Класс вопроса
+  - name: question
+    type: text
+    required: true
+    note: 'вопрос словами РП'
+    label: Вопрос
+  - name: horizon
+    type: '{gate*:str,date:date}'
+    required: true
+    note: 'к какой точке нужна оценка'
+    label: Срок
+  - name: unit
+    type: str
+    required: false
+    note: 'для cost и schedule'
+    label: Единица
+  - name: criterion
+    type: text
+    required: false
+    note: 'для feasibility: какое наблюдаемое событие считается исполнением'
+    label: Критерий
+  - name: level
+    type: enum[L0,L1,L2]
+    required: true
+    note: 'метка запроса по грифу материалов проекта: open → L0, commercial → L1, dsp и state_secret → L2'
+    label: Метка
+  - name: floor
+    type: int
+    required: true
+    note: '1 — агенты, 2 — плюс Delphi людей, 3 — плюс диспут'
+    label: Этаж
+  - name: budget_usd
+    type: num
+    required: true
+    note: 'потолок стоимости запроса'
+    label: Потолок, $
+  - name: roles
+    type: '[{role*:str,title*:text,focus*:text,scales:[str]}]'
+    required: false
+    note: 'роли из профиля миссии (mission_class.expertise)'
+    label: Роли
+  - name: state
+    type: enum[draft,sent,screening,with_experts,decided,declined,failed]
+    required: true
+    note: 'draft — foresight не подключён или отказал; sent — принят, карточки ещё нет; дальше — статус карточки'
+    label: Состояние
+  - name: remote
+    type: str
+    required: false
+    note: 'идентификатор запроса в foresight'
+    label: В foresight
+  - name: card
+    type: '{version:int,status:str,value:any,summary:text,dissent:text,check_first:text,cost_usd:num}'
+    required: false
+    note: 'последняя карточка экспертизы: значение, разброс и основания — в foresight по ссылке'
+    label: Карточка
+  - name: applied
+    type: '{field*:str,value*:any,version*:int,by*:str,at*:ts}'
+    required: false
+    note: 'что из карточки перенесено в запись и какая версия карточки'
+    label: Применено
+  - name: outcome
+    type: '{value*:any,source*:text,date*:date,by*:str,sent:bool}'
+    required: false
+    note: 'исход: факт наступил — отправляется в foresight для счёта'
+    label: Исход
+  - name: note
+    type: text
+    required: false
+    note: 'последнее слово сервиса или отказ словами'
+    label: Заметка
+  - name: author
+    type: ref account
+    required: true
+    note: ''
+    label: Кто поставил
   export: —
   engine: новый
 versioning_rules:
@@ -4981,6 +5090,29 @@ enum_labels:
     document: документ
     expert: слово специалиста
     assumption: допущение
+    expertise: экспертиза
+  basis.expertise_status:
+    screening: оценка агентов
+    with_experts: у экспертов
+    decided: решено людьми
+  expertise_request.question_class:
+    trl: зрелость технологии
+    cost: стоимость
+    schedule: сроки
+    feasibility: реализуемость
+    risk: риск
+  expertise_request.level:
+    L0: открытое
+    L1: внутреннее
+    L2: закрытое
+  expertise_request.state:
+    draft: не отправлен
+    sent: отправлен
+    screening: оценка агентов
+    with_experts: у экспертов
+    decided: решено людьми
+    declined: отклонён
+    failed: сбой
   mission_class.budgets.kind:
     mass: масса
     power: мощность

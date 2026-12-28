@@ -29,6 +29,10 @@ object Sourcing {
     const val EXPERT = "expert"
     const val EXPERT_PENDING = "expert_pending"
     const val ASSUMPTION = "assumption"
+    /** Карточка экспертизы foresight, которую решили люди (§3.5): основание. */
+    const val EXPERTISE = "expertise"
+    /** Карточка экспертизы, где пока только агенты или раунды не закрыты: ещё допущение. */
+    const val EXPERTISE_PENDING = "expertise_pending"
     const val NONE = "none"
 
     /** Явные источники проекта: последний по каждой записи. */
@@ -55,10 +59,11 @@ object Sourcing {
             "document" -> DOCUMENT
             "expert" -> if (б.doc.path("confirmed_at").asText("").isNotBlank()) EXPERT else EXPERT_PENDING
             "assumption" -> ASSUMPTION
+            "expertise" -> if (б.doc.path("expertise_status").asText("") == "decided") EXPERTISE else EXPERTISE_PENDING
             else -> NONE
         }
     }
 
     /** Основание есть: документ либо подтверждённое слово специалиста. */
-    fun grounded(state: String): Boolean = state == DOCUMENT || state == EXPERT
+    fun grounded(state: String): Boolean = state == DOCUMENT || state == EXPERT || state == EXPERTISE
 }

@@ -66,7 +66,7 @@ export function SourcesPanel({ project, автор }: { project: string; авт�
 }
 
 function СтрокаРеестра({ с, открыта, onОткрыть }: { с: СтрокаИсточника; открыта: boolean; onОткрыть: () => void }) {
-  const плохо = с.state === 'none' || с.state === 'expert_pending'
+  const плохо = с.state === 'none' || с.state === 'expert_pending' || с.state === 'expertise_pending'
   return (
       <tr>
         <td>{с.kind_title} {с.code} · {с.name}</td>
