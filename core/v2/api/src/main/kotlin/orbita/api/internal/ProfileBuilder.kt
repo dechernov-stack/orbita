@@ -249,12 +249,21 @@ class ProfileBuilder(
             .put("note", а.path("note").asText(""))
     }
 
+    /** Бюджет: стандартный вид — как есть; свой вид — только с ключами параметров свёртки (Э2б). */
     private fun бюджет(б: JsonNode, точки: Set<String>): ObjectNode {
         val вид = б.path("kind").asText("").trim()
-        if (вид !in ВИДЫ_БЮДЖЕТА) throw Отбито("вид бюджета — из ${ВИДЫ_БЮДЖЕТА.joinToString(" · ")}")
+        if (!ключ.matches(вид)) throw Отбито("вид бюджета — латиницей snake_case")
+        val ключи = б.path("keys").mapNotNull { it.asText("").trim().ifBlank { null } }
+        val стандартный = вид in ВИДЫ_БЮДЖЕТА
+        if (!стандартный && ключи.isEmpty()) throw Отбито("свой вид бюджета без ключей параметров: сворачивать нечего")
+        if (ключи.any { !ключ.matches(it) }) throw Отбито("ключи параметров — латиницей snake_case")
         val точка = б.path("gate").asText("").trim()
         if (точка !in точки) throw Отбито("точка «$точка» не из шаблонов фаз")
-        return mapper.createObjectNode().put("kind", вид).put("gate", точка)
+        return mapper.createObjectNode().put("kind", вид).put("gate", точка).also { у ->
+            б.path("name").asText("").trim().ifBlank { null }?.let { у.put("name", it) }
+            б.path("unit").asText("").trim().ifBlank { null }?.let { у.put("unit", it) }
+            if (ключи.isNotEmpty()) у.putArray("keys").also { м -> ключи.forEach { м.add(it) } }
+        }
     }
 
     private fun роль(р: JsonNode): ObjectNode {
@@ -295,7 +304,7 @@ class ProfileBuilder(
         appendLine("Точки фаз: ${точкиШаблонов().joinToString(" · ")}. Виды бюджета: ${ВИДЫ_БЮДЖЕТА.joinToString(" · ")}. Шкалы ролей: ${Expertise.КЛАССЫ.joinToString(" · ")}.")
         appendLine("Каркас состава (composition) — дерево узлов этой миссии: ровно одна система уровня 0, ниже сегменты, элементы, подсистемы (kind: system·segment·element·subsystem·assembly·unit).")
         appendLine("Каркас работ (work) — пакеты WBS: код, имя, родитель, pbs_refs — коды узлов состава, которые пакет делает; сквозной пакет (управление, СИ) — без pbs_refs.")
-        appendLine("Ответь JSON: name, match, context, trade_space [{axis,name,unit,values}], analyses [{key,name,gate,note}], budgets [{kind,gate}], expertise [{role,title,focus,scales}], references [{name,year,facts,source}], composition [{code,parent,name,level,kind}], work [{code,parent,name,pbs_refs,cross_cutting}], assumptions.")
+        appendLine("Ответь JSON: name, match, context, trade_space [{axis,name,unit,values}], analyses [{key,name,gate,note}], budgets [{kind,gate,name,keys,unit}] (свой вид — с keys: ключами параметров узлов), expertise [{role,title,focus,scales}], references [{name,year,facts,source}], composition [{code,parent,name,level,kind}], work [{code,parent,name,pbs_refs,cross_cutting}], assumptions.")
     }
 
     private fun схема(): JsonNode = mapper.readTree(
@@ -316,6 +325,6 @@ class ProfileBuilder(
     private fun вид(e: Entity): ObjectNode = e.doc.deepCopy<ObjectNode>().put("code", e.code)
 
     companion object {
-        val ВИДЫ_БЮДЖЕТА = listOf("mass", "power", "energy", "link", "dv", "data", "compute")
+        val ВИДЫ_БЮДЖЕТА = orbita.models.api.BudgetKinds.STANDARD.map { it.kind }
     }
 }

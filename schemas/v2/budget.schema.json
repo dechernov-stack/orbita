@@ -15,15 +15,8 @@
       "description": "человеческий, переименуемый"
     },
     "kind": {
-      "enum": [
-        "mass",
-        "power",
-        "energy",
-        "link",
-        "dv",
-        "data",
-        "compute"
-      ]
+      "type": "string",
+      "description": "вид бюджета: стандартный (mass · power · energy · link · dv · data · compute) или названный профилем миссии проекта (mission_class.budgets, этап Э2б); маршрут записи сверяет вид с этим перечнем"
     },
     "area": {
       "enum": [

@@ -28,6 +28,7 @@ import { useАвтор } from './research'
 import { ОтветственныеСцен } from './responsibles'
 import { RiskRegistry } from './risks'
 import { ЕслиАнализ } from './profile'
+import { видыБюджета, type ВидБюджета } from './profile'
 
 export function PhaseASurface({ project, phase, scene, onChanged, onScene }: {
   project: string
@@ -368,7 +369,7 @@ function Стыки({ project, node, заголовок }: { project: string; no
 function Бюджеты({ project }: { project: string }) {
   const [бюджеты, setБюджеты] = useState<BudgetRow[]>([])
   const [узлы, setУзлы] = useState<ComponentRow[]>([])
-  const [вид, setВид] = useState<KindSpec | null>(null)
+  const [виды, setВиды] = useState<ВидБюджета[]>([])
   const [новый, setНовый] = useState({ kind: '', root: '', reserve_policy: '' })
   const [отказ, setОтказ] = useState<string | null>(null)
   const [занято, setЗанято] = useState(false)
@@ -380,10 +381,11 @@ function Бюджеты({ project }: { project: string }) {
   useEffect(перечитать, [перечитать])
   useEffect(() => {
     api.components(project).then((r) => setУзлы(r.items.filter((у) => у.nature === 'node'))).catch(() => setУзлы([]))
-    api.kind('budget').then(setВид).catch(() => setВид(null))
+    видыБюджета(project).then((о) => setВиды(о.items)).catch(() => setВиды([]))
   }, [project])
 
-  const слово = (значение: string) => вид?.enum_labels?.kind?.[значение] ?? значение
+  // Виды бюджета — стандартные и свои из профиля миссии (Э2б); имена — словами сервера.
+  const слово = (значение: string) => виды.find((в) => в.kind === значение)?.name ?? значение
   const помеха = !новый.kind ? 'вид величины не выбран'
     : !новый.root ? 'корень свёртки не выбран'
       : !новый.reserve_policy.trim() ? 'политика резервов не названа' : null
@@ -428,7 +430,7 @@ function Бюджеты({ project }: { project: string }) {
         <label className="v2-inline">величина
           <select aria-label="вид величины бюджета" value={новый.kind} onChange={(e) => setНовый({ ...новый, kind: e.target.value })}>
             <option value="">— по истине —</option>
-            {(вид?.enums?.kind ?? []).map((к) => <option key={к} value={к}>{слово(к)}</option>)}
+            {виды.map((в) => <option key={в.kind} value={в.kind}>{в.name}{в.from_profile ? ' · профиль миссии' : ''}</option>)}
           </select>
         </label>
         <label className="v2-inline">корень
