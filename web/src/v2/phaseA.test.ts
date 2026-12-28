@@ -101,7 +101,9 @@ describe('Phase A: сцена открывает реестр с отбором,
     expect(поверхности).toContain("if (ключ === 'A10') return <Costs project={project} />")
     // ОСЗ — своя поверхность, сцена 11 собирает её из тех же частей
     expect(программатика).toContain('export function Debris({ project }: { project: string })')
-    expect(программатика).toContain('<RiskRegistry project={project} />\n      <Debris project={project} />')
+    expect(программатика).toContain('<RiskRegistry project={project} />\n      <ЕслиАнализ project={project} анализ="oda"><Debris project={project} /></ЕслиАнализ>')
+    // ОСЗ — анализ рода миссии (Э1): поверхность видна, только если профиль проекта его называет
+    expect(поверхности).toContain('<ЕслиАнализ project={project} анализ="oda"><Debris project={project} /></ЕслиАнализ>')
   })
 
   it('запертые кнопки называют причину, поверхности отвечают на тест действия', () => {

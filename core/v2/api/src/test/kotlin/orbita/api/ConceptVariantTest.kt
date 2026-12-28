@@ -106,4 +106,15 @@ class ConceptVariantTest {
         assertEquals("walker_delta", подгруппа.path("pattern").asText())
         assertEquals(6, подгруппа.path("per_plane").asInt())
     }
+
+    @Test
+    fun `профиль проекта маршрутом — экрану и ведущему`() {
+        val луноход = вызов("GET", "/v2/profile", "PJ-ROVER")
+        assertEquals("MC-ROVER", луноход.path("mission_class").asText())
+        assertEquals(3, луноход.path("trade_space").size())
+        assertEquals(0, луноход.path("analyses").size(), "засорения орбиты у полигона нет")
+        val старый = вызов("GET", "/v2/profile", "PJ-OLD")
+        assertTrue(старый.path("mission_class").isNull)
+        assertTrue(старый.path("note").asText().contains("не выбран класс"))
+    }
 }

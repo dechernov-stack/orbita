@@ -16,3 +16,15 @@ describe('оси варианта концепции', () => {
     expect(орбитальные({ from_profile: true, axes: ['pattern', 'altitude', 'inclination', 'planes', 'per_plane', 'payload'].map(ось) })).toBe(false)
   })
 })
+
+import { естьАнализ } from './profile'
+
+describe('анализы профиля миссии', () => {
+  it('без класса — ОСЗ видна, как прежде', () => {
+    expect(естьАнализ({ mission_class: null }, 'oda')).toBe(true)
+  })
+  it('орбитальный профиль называет ОСЗ, полигон лунохода — нет', () => {
+    expect(естьАнализ({ mission_class: 'MC-EO', analyses: [{ key: 'oda', name: 'ОСЗ', gate: 'MCR' }] }, 'oda')).toBe(true)
+    expect(естьАнализ({ mission_class: 'MC-ROVER', analyses: [] }, 'oda')).toBe(false)
+  })
+})

@@ -236,4 +236,19 @@ class StepHelpersTest {
         val без = шаг.of(проект, фаза("12", "estimate_ranged"), null, null, emptyList())
         assertEquals("manual", без.path("action").path("way").asText(), без.toString())
     }
+
+    @Test
+    fun `помощник ОСЗ — только у профиля, который называет анализ oda`() {
+        store.create(
+            "MC-ROVER", "mission_class", Area.Library, null,
+            mapper.readTree("""{"code":"MC-ROVER","name":"полигон лунохода","recommended_shelves":[],"default_constraints":[],"mandatory_models":[],"analyses":[]}"""),
+            Provenance(Channel.MANUAL, "Чернов Д."),
+        )
+        store.create("PJ-ROVER", "project", Area.Project("PJ-ROVER"), "1",
+            mapper.readTree("""{"name":"полигон","standard":"NASA-7120","mission_class":"MC-ROVER"}"""), Provenance(Channel.MANUAL, "Чернов Д."))
+        val ключи = помощники.list("PJ-ROVER", "11").path("items").map { it.path("key").asText() }
+        assertTrue("oda" !in ключи, "у полигона лунохода засорения орбиты нет: $ключи")
+        assertTrue("oda" in помощники.list(проект, "11").path("items").map { it.path("key").asText() }, "проект без класса — как прежде")
+        assertFailsWith<IllegalArgumentException> { помощники.run("PJ-ROVER", "oda", "11", "Чернов Д.") }
+    }
 }

@@ -29,6 +29,7 @@ import orbita.kernel.api.Channel
 import orbita.kernel.api.Entity
 import orbita.kernel.api.EntityStore
 import orbita.kernel.api.Provenance
+import orbita.kernel.api.projectMissionClass
 import java.time.OffsetDateTime
 
 class StepHelpers(
@@ -72,22 +73,34 @@ class StepHelpers(
         val поля: List<Поле>,
         val разобрать: (String, Срез, JsonNode) -> Предложение,
         val ответ: Int = 6_000,
+        /** Анализ рода миссии (Э1): помощник виден, только если профиль проекта его называет. */
+        val анализ: String? = null,
     )
 
     private val рецепты: List<Рецепт> = listOf(вариантыAoA(), критерииTrade(), технологииTrl(), оценкаRom(), осз())
 
     fun has(scene: String): Boolean = рецепты.any { scene in it.scenes }
 
+    /**
+     * Помощники проекта: помощник анализа рода миссии (ОСЗ) — только у профиля,
+     * который этот анализ называет; проект без класса видит всех, как прежде.
+     */
+    private fun видимые(project: String): List<Рецепт> {
+        val анализы = store.projectMissionClass(project)?.doc?.path("analyses")
+            ?.mapNotNull { it.path("key").asText("").ifBlank { null } }?.toSet()
+        return рецепты.filter { р -> р.анализ == null || анализы == null || р.анализ in анализы }
+    }
+
     /** Помощник сцены для следующего шага: название и что делает; null — у сцены помощника нет. */
     fun forScene(project: String, scene: String): Pair<String, String>? =
-        рецепты.firstOrNull { scene in it.scenes && runCatching { it.срез(project).помеха == null }.getOrDefault(false) }
+        видимые(project).firstOrNull { scene in it.scenes && runCatching { it.срез(project).помеха == null }.getOrDefault(false) }
             ?.let { it.title to it.что }
 
     /** Помощники сцены: сводка машины (бесплатно), готовность, оценка цены вызова, последний прогон. */
     fun list(project: String, scene: String?): ObjectNode {
         val ответ = mapper.createObjectNode()
         val массив = ответ.putArray("items")
-        рецепты.filter { scene == null || scene in it.scenes }.forEach { р ->
+        видимые(project).filter { scene == null || scene in it.scenes }.forEach { р ->
             val срез = р.срез(project)
             val у = массив.addObject()
                 .put("key", р.key).put("title", р.title).put("what", р.что)
@@ -113,6 +126,7 @@ class StepHelpers(
         require(author.isNotBlank()) { "укажите author — кто зовёт помощника: принимать будет человек" }
         val р = рецепт(key)
         require(scene in р.scenes) { "помощник «${р.title}» работает на сценах ${р.scenes.sorted().joinToString(", ")}, а не на $scene" }
+        require(р in видимые(project)) { "помощник «${р.title}» — анализ, которого профиль миссии проекта не называет" }
         val срез = р.срез(project)
         val предложения = mutableListOf<Предложение>()
         val отбито = mutableListOf<String>()
@@ -588,6 +602,7 @@ class StepHelpers(
 
     private fun осз() = Рецепт(
         key = "oda",
+        анализ = "oda",
         title = "Оценка засорения",
         что = "предложит ОСЗ вариантов: срок схода после увода и при отказе ДУ, Δv увода, модель атмосферы — сверку с нормативом делает машина",
         scenes = setOf("11", "A9"),

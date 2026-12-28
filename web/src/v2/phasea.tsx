@@ -27,6 +27,7 @@ import { Requirements } from './requirements'
 import { useАвтор } from './research'
 import { ОтветственныеСцен } from './responsibles'
 import { RiskRegistry } from './risks'
+import { ЕслиАнализ } from './profile'
 
 export function PhaseASurface({ project, phase, scene, onChanged, onScene }: {
   project: string
@@ -112,7 +113,7 @@ export function PhaseASurface({ project, phase, scene, onChanged, onScene }: {
   if (ключ === 'A9') {
     return (
       <>
-        <Debris project={project} />
+        <ЕслиАнализ project={project} анализ="oda"><Debris project={project} /></ЕслиАнализ>
         <ДокументФазы project={project} template="sma" имя="План обеспечения — надёжность, безопасность, ЭМС" />
       </>
     )

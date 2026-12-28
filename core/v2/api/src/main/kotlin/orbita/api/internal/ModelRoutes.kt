@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import orbita.kernel.api.Area
 import orbita.kernel.api.Channel
 import orbita.kernel.api.EntityStore
+import orbita.kernel.api.projectMissionClass
 import orbita.kernel.api.Provenance
 import orbita.models.api.Impact
 import orbita.models.api.Models
@@ -58,6 +59,10 @@ class ModelRoutes(
 
         // Оси варианта концепции — экрану формы: что вводить, решает профиль миссии.
         method == "GET" && path == "/v2/variants/axes" -> V2Router.Ответ(200, оси.view(требуется(query, "project")))
+
+        // Профиль миссии проекта (Э1): класс, анализы, бюджеты, оси, роли
+        // экспертизы — экрану (что показывать) и ведущему (с чем сравнивать).
+        method == "GET" && path == "/v2/profile" -> V2Router.Ответ(200, профиль(требуется(query, "project")))
 
         // Варианты и пороги заводятся каналом: сравнение читало их с
         // первого дня волны 4, а завести было нечем — сцене 7 нечего было
@@ -220,6 +225,18 @@ class ModelRoutes(
                 .put("words", р.words)
         }
         return V2Router.Ответ(200, ответ)
+    }
+
+    private fun профиль(проект: String): ObjectNode {
+        val класс = store.projectMissionClass(проект)
+        val у = mapper.createObjectNode()
+        if (класс == null) return у.putNull("mission_class").put("note", "у проекта не выбран класс миссии: условия шаблона все, оси вариантов орбитальные")
+        у.put("mission_class", класс.code).put("name", класс.doc.path("name").asText(класс.code))
+        класс.doc.path("prompt_context").asText("").takeIf { it.isNotBlank() }?.let { у.put("context", it) }
+        listOf("analyses", "budgets", "trade_space", "expertise", "mandatory_models").forEach { поле ->
+            у.set<JsonNode>(поле, класс.doc.path(поле).takeIf { it.isArray } ?: mapper.createArrayNode())
+        }
+        return у
     }
 
     /**
