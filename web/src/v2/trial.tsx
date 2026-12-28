@@ -5,6 +5,9 @@
 // отметки (выход из интерфейса, обращение к разработчику, отказ без причины)
 // просят слов. Панель на мостике заводит прогон, завершает его и сравнивает
 // с прогоном другим путём. Время, проценты и слова — сервера.
+//
+// Этап Э5: третий путь — «с ведущим»; сравниваются любые два разных пути,
+// подписи столбцов сравнения — слова сервера.
 import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
 import { api, type KindSpec } from './api'
@@ -129,8 +132,8 @@ export function TrialPanel({ project, автор }: { project: string; авто�
     <details className="v2-panel v2-trial__panel" data-why="работа" id="v2-trial">
       <summary><b>Замер прогона</b> — для ведущего испытаний</summary>
       <div className="v2-empty__why">
-        Одна миссия проходится дважды: нынешним путём и с ведением. Время идёт от создания проекта,
-        перерывы вычитаются, точки — по решениям точек.
+        Одна миссия проходится дважды разными путями: нынешним, с ведением или с ведущим. Время идёт
+        от создания проекта, перерывы вычитаются, точки — по решениям точек.
       </div>
       {отказ && <div className="v2-locked">{отказ}</div>}
 
@@ -214,17 +217,17 @@ function ТаблицаСравнения({ с }: { с: Сравнение }) {
       {с.warnings.map((п) => <div key={п} className="v2-locked">{п}</div>)}
       {с.gates.length > 0 && (
         <table className="v2-table">
-          <thead><tr><th>Точка</th><th>Нынешний путь</th><th>С ведением</th><th>Разница</th></tr></thead>
-          <tbody>{с.gates.map((т) => <tr key={т.gate}><td>{т.title}</td><td>{т.current}</td><td>{т.guided}</td><td>{т.words}</td></tr>)}</tbody>
+          <thead><tr><th>Точка</th><th>{с.base_label}</th><th>{с.tried_label}</th><th>Разница</th></tr></thead>
+          <tbody>{с.gates.map((т) => <tr key={т.gate}><td>{т.title}</td><td>{т.base}</td><td>{т.tried}</td><td>{т.words}</td></tr>)}</tbody>
         </table>
       )}
       <table className="v2-table">
-        <thead><tr><th>Мера</th><th>Цель</th><th>Нынешний путь</th><th>С ведением</th></tr></thead>
+        <thead><tr><th>Мера</th><th>Цель</th><th>{с.base_label}</th><th>{с.tried_label}</th></tr></thead>
         <tbody>
           {с.measures.map((м) => (
             <tr key={м.key}>
-              <td>{м.label}</td><td>{м.target}</td><td>{м.current}</td>
-              <td className={м.guided_ok === false ? 'v2-bad' : м.guided_ok ? 'v2-ok' : undefined}>{м.guided}</td>
+              <td>{м.label}</td><td>{м.target}</td><td>{м.base}</td>
+              <td className={м.tried_ok === false ? 'v2-bad' : м.tried_ok ? 'v2-ok' : undefined}>{м.tried}</td>
             </tr>
           ))}
         </tbody>

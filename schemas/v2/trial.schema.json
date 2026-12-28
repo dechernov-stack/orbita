@@ -90,9 +90,10 @@
     "path": {
       "enum": [
         "current",
-        "guided"
+        "guided",
+        "guide"
       ],
-      "description": "current — нынешним путём (режим эксперта, без ведения); guided — с ведением (мостик, следующий шаг, проверка, диспут)"
+      "description": "current — нынешним путём (режим эксперта, без ведения); guided — с ведением (мостик, следующий шаг, проверка, диспут); guide — с ведущим (разговор по методике, КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ, этап Э5)"
     },
     "mission": {
       "type": "string",
@@ -248,12 +249,74 @@
               "type": "integer"
             }
           }
+        },
+        "guide": {
+          "type": "object",
+          "properties": {
+            "turns": {
+              "type": "integer"
+            },
+            "pm_turns": {
+              "type": "integer"
+            },
+            "proposals": {
+              "type": "object",
+              "properties": {
+                "accepted": {
+                  "type": "integer"
+                },
+                "rejected": {
+                  "type": "integer"
+                },
+                "pending": {
+                  "type": "integer"
+                }
+              }
+            },
+            "refused": {
+              "type": "integer"
+            },
+            "cost_usd": {
+              "type": "number"
+            }
+          }
+        },
+        "expertise": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "integer"
+            },
+            "decided": {
+              "type": "integer"
+            },
+            "applied": {
+              "type": "integer"
+            }
+          }
+        },
+        "profile": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "from_project": {
+              "type": "boolean"
+            },
+            "minutes": {
+              "type": "number"
+            }
+          }
         }
       },
       "required": [
         "active_minutes"
       ],
-      "description": "снимок мер на конце прогона: позднейшие правки проекта его не меняют"
+      "description": "снимок мер на конце прогона: позднейшие правки проекта его не меняют; guide, expertise, profile — меры ведущего (Э5)"
     }
   },
   "required": [

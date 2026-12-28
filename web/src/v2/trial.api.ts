@@ -7,7 +7,7 @@ export interface Мера { key: string; label: string; target: string; value: n
 export interface Прогон {
   code: string
   project: string
-  path: 'current' | 'guided'
+  path: 'current' | 'guided' | 'guide'
   mission: string
   tester: string
   observer: string
@@ -26,12 +26,15 @@ export interface Прогон {
   words: string
 }
 export interface Прогоны { current: Прогон | null; trials: Прогон[] }
+/** База — более ранний путь (нынешний → с ведением → с ведущим), проба — второй. */
 export interface Сравнение {
-  current: Прогон
-  guided: Прогон
+  base: Прогон
+  tried: Прогон
+  base_label: string
+  tried_label: string
   warnings: string[]
-  gates: { gate: string; title: string; current: string; guided: string; words: string }[]
-  measures: { key: string; label: string; target: string; current: string; guided: string; guided_ok: boolean | null }[]
+  gates: { gate: string; title: string; base: string; tried: string; words: string }[]
+  measures: { key: string; label: string; target: string; base: string; tried: string; tried_ok: boolean | null }[]
   headline: string
   speedup_percent: number | null
 }

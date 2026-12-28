@@ -23,6 +23,7 @@ class TrialTest {
     private val store = KernelFactory.entityStore(TestDbV2.conn, mapper)
     private val нынешний = "PJ-9501"
     private val сВедением = "PJ-9502"
+    private val сВедущим = "PJ-9503"
     private val ведущий = Actor("ivanov", "Иванов И.", setOf("specialist"))
     private val провенанс = Provenance(Channel.MANUAL, "тест")
 
@@ -43,6 +44,7 @@ class TrialTest {
         точки = { p -> пройдено[p].orEmpty() },
         расход = { p -> (расход[p] ?: 0.0) to 0 },
         источники = { mapOf("document" to 3, "expert" to 1, "expert_pending" to 1, "assumption" to 2, "none" to 0) },
+        поВидам = { mapOf("guide_turn" to 1.2, "guide_profile" to 0.3, "read" to 5.0) },
         сейчас = { часы },
     )
 
@@ -51,7 +53,7 @@ class TrialTest {
         TestDbV2.очистить()
         пройдено.clear()
         расход.clear()
-        listOf(нынешний, сВедением).forEach { код ->
+        listOf(нынешний, сВедением, сВедущим).forEach { код ->
             val п = store.create(код, "project", Area.Project(код), "1", mapper.createObjectNode().put("name", "Ледовая разведка"), провенанс)
             начало[код] = п.createdAt
         }
@@ -141,7 +143,8 @@ class TrialTest {
         ок(сВедением, "POST", "/v2/trials/$б/mark", """{"kind":"question","scene":"7"}""")
 
         val с = ок(сВедением, "GET", "/v2/trials/compare", запрос = mapOf("other" to нынешний))
-        assertEquals("current", с.path("current").path("path").asText(), "стороны по пути, а не по порядку в запросе")
+        assertEquals("current", с.path("base").path("path").asText(), "стороны по пути, а не по порядку в запросе")
+        assertEquals("с ведением", с.path("tried_label").asText())
         assertEquals("до KDP-A: с ведением 4 ч 00 мин, нынешним путём 10 ч 00 мин — с ведением быстрее на 60 %", с.path("headline").asText())
         assertEquals(60, с.path("speedup_percent").asInt())
         assertEquals(listOf("MCR", "KDP-A"), с.path("gates").map { it.path("gate").asText() })
@@ -150,9 +153,94 @@ class TrialTest {
         assertEquals(1, предупреждения.size, "миссия та же без учёта регистра; не завершён один прогон: $предупреждения")
         assertTrue("ещё не завершён" in предупреждения[0])
         val вопросы = с.path("measures").first { it.path("key").asText() == "questions" }
-        assertEquals("0", вопросы.path("current").asText())
-        assertEquals("1", вопросы.path("guided").asText())
-        assertEquals(false, вопросы.path("guided_ok").asBoolean())
+        assertEquals("0", вопросы.path("base").asText())
+        assertEquals("1", вопросы.path("tried").asText())
+        assertEquals(false, вопросы.path("tried_ok").asBoolean())
+    }
+
+    private fun разговор(проект: String, ходы: List<Pair<Int, String>>, предложения: String, отбито: Int) {
+        val turns = ходы.joinToString(",") { (n, роль) ->
+            """{"n":$n,"role":"$роль","text":"ход $n","at":"${через(проект, n * 10L)}"}"""
+        }
+        store.create(
+            "GS-0001", "guide_session", Area.Project(проект), "4",
+            mapper.readTree(
+                """{"author":"petrova","turns":[$turns],"proposals":[$предложения],"expertise":[],
+                    "refused":[${(1..отбито).joinToString(",") { "\"отбито $it\"" }}]}""",
+            ),
+            провенанс,
+        )
+    }
+
+    @Test
+    fun `с ведущим — меры разговора, экспертизы и профиля, сравнение с нынешним путём`() {
+        // Нынешним путём — библиотечный класс; разговор с ведущим всё же был: путь не чистый.
+        store.create("MC-EO", "mission_class", Area.Library, null, mapper.readTree("""{"code":"MC-EO","name":"ДЗЗ","recommended_shelves":[],"default_constraints":[],"mandatory_models":[]}"""), провенанс)
+        store.byCode(Area.Project(нынешний), нынешний)!!.let {
+            store.update(it.id, (it.doc.deepCopy() as com.fasterxml.jackson.databind.node.ObjectNode).put("mission_class", "MC-EO"), провенанс)
+        }
+        разговор(нынешний, listOf(1 to "pm", 2 to "guide"), "", 0)
+        часы = через(нынешний, 1)
+        val а = ок(нынешний, "POST", "/v2/trials", """{"path":"current","mission":"Полигон лунохода","tester":"Сидоров П."}""").path("code").asText()
+        пройдено[нынешний] = mutableMapOf("MCR" to через(нынешний, 400).toString())
+        часы = через(нынешний, 500)
+        ок(нынешний, "POST", "/v2/trials/$а/finish", "{}")
+
+        // С ведущим — профиль собран в проекте, предложения решены и ждут, экспертиза поставлена.
+        val область = Area.Project(сВедущим)
+        store.create("PF-$сВедущим", "mission_class", область, null, mapper.readTree("""{"code":"PF-$сВедущим","name":"виртуальный полигон лунохода","recommended_shelves":[],"default_constraints":[],"mandatory_models":[],"origin":"$сВедущим"}"""), провенанс)
+        store.byCode(область, сВедущим)!!.let {
+            store.update(it.id, (it.doc.deepCopy() as com.fasterxml.jackson.databind.node.ObjectNode).put("mission_class", "PF-$сВедущим"), провенанс)
+        }
+        fun предложение(ключ: String, ход: Int, состояние: String, когда: Long?) =
+            """{"key":"$ключ","turn":$ход,"title":"т","target_kind":"need","body":"{}","state":"$состояние"${когда?.let { ",\"at\":\"${через(сВедущим, it)}\"" } ?: ""}}"""
+        разговор(
+            сВедущим, listOf(1 to "pm", 2 to "guide", 3 to "pm", 4 to "guide", 5 to "pm", 6 to "guide"),
+            listOf(
+                предложение("p1", 2, "accepted", 25), предложение("p2", 2, "accepted", 26), предложение("p3", 4, "rejected", 45),
+                предложение("p4", 6, "pending", null),
+                // Принято уже после снимка: на момент снимка ждёт.
+                предложение("p5", 6, "accepted", 900),
+            ).joinToString(","),
+            2,
+        )
+        store.create(
+            "EX-0001", "expertise_request", область, "4",
+            mapper.readTree(
+                """{"object":"TERRAIN","object_kind":"technology","question_class":"trl","question":"TRL модели грунта?","horizon":{"gate":"MCR"},
+                    "level":"L1","floor":1,"budget_usd":5,"state":"decided","applied":{"field":"trl_current","value":4,"version":1,"by":"petrova","at":"${через(сВедущим, 70)}"}}""",
+            ),
+            провенанс,
+        )
+        часы = через(сВедущим, 1)
+        val б = ок(сВедущим, "POST", "/v2/trials", """{"path":"guide","mission":"Полигон лунохода","tester":"Петрова М."}""").path("code").asText()
+        пройдено[сВедущим] = mutableMapOf("MCR" to через(сВедущим, 100).toString())
+        часы = через(сВедущим, 300)
+        val конец = ок(сВедущим, "POST", "/v2/trials/$б/finish", "{}")
+        val меры = конец.path("measures").associateBy { it.path("key").asText() }
+        assertEquals("ответов 3 на реплики 3 · вызовы ведущего 1.50 $", меры.getValue("guide_turns").path("words").asText())
+        assertEquals("принято 2 из 5, отклонено 1, ждут 2; отбито машиной 2", меры.getValue("guide_proposals").path("words").asText())
+        assertEquals("запросов 1: решено 1, перенесено в записи 1", меры.getValue("expertise").path("words").asText())
+        assertTrue(меры.getValue("profile").path("words").asText().startsWith("PF-$сВедущим «виртуальный полигон лунохода» — собран в проекте"), меры.getValue("profile").toString())
+        assertTrue(меры.getValue("guide_proposals").path("ok").isNull, "у мер ведущего цели нет — это разбор")
+        val снимок = store.byCode(область, б)!!.doc.path("result")
+        assertEquals(3, снимок.path("guide").path("turns").asInt(), "меры ведущего — в снимке: $снимок")
+
+        val с = ок(нынешний, "GET", "/v2/trials/compare", запрос = mapOf("other" to сВедущим))
+        assertEquals("current", с.path("base").path("path").asText())
+        assertEquals("guide", с.path("tried").path("path").asText())
+        assertEquals("до MCR: с ведущим 1 ч 40 мин, нынешним путём 6 ч 40 мин — с ведущим быстрее на 75 %", с.path("headline").asText())
+        val предупреждения = с.path("warnings").map { it.asText() }
+        assertTrue(предупреждения.any { "роды миссии разные" in it && "MC-EO «ДЗЗ»" in it && "PF-$сВедущим" in it }, предупреждения.toString())
+        assertTrue(предупреждения.any { "был разговор с ведущим — ответов 1: путь не чистый" in it }, предупреждения.toString())
+        val профиль = с.path("measures").first { it.path("key").asText() == "profile" }
+        assertEquals("MC-EO «ДЗЗ» — из библиотеки", профиль.path("base").asText())
+
+        // Ведение против ведущего — база теперь ведение; одним путём — отказ со словами.
+        часы = через(сВедением, 1)
+        ок(сВедением, "POST", "/v2/trials", """{"path":"guide","mission":"Полигон лунохода","tester":"Козлов К."}""")
+        val отказ = ок(сВедущим, "GET", "/v2/trials/compare", код = 409, запрос = mapOf("other" to сВедением))
+        assertEquals("оба прогона одним путём (с ведущим): сравнивают два разных пути", отказ.path("error").asText())
     }
 
     @Test
