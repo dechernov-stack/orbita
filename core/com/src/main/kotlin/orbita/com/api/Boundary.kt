@@ -504,7 +504,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             // материала — якорь и цитата должны быть в тексте блока.
             sourceRoutes = источники,
             helperRoutes = orbita.api.internal.HelperRoutes(помощники, mapper),
-            guideRoutes = orbita.api.internal.GuideRoutes(ведущий, mapper),
+            guideRoutes = orbita.api.internal.GuideRoutes(ведущий, mapper, orbita.api.internal.ProfileBuilder(store, служба, mapper)),
             // Экспертиза сервисом foresight (§3.5): адрес и ключ — окружением стенда;
             // нет их — запросы ждут, значения остаются допущениями.
             expertiseRoutes = orbita.api.internal.ExpertiseRoutes(

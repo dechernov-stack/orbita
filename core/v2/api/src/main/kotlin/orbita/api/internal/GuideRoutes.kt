@@ -9,7 +9,10 @@ import orbita.api.api.Actor
 class GuideRoutes(
     private val guide: Guide,
     private val mapper: ObjectMapper,
+    /** Сборка профиля новой миссии (Э4); null — не включена. */
+    private val profile: ProfileBuilder? = null,
 ) {
+    private val профиль = Regex("/v2/guide/sessions/(GS-[0-9]+)/profile(/accept|/reject)?")
     private val сессия = Regex("/v2/guide/sessions/(GS-[0-9]+)")
     private val сказать = Regex("/v2/guide/sessions/(GS-[0-9]+)/say")
     private val принять = Regex("/v2/guide/sessions/(GS-[0-9]+)/accept")
@@ -21,7 +24,19 @@ class GuideRoutes(
         val тело = (mapper.readTree(body ?: "{}") as? ObjectNode) ?: mapper.createObjectNode()
         val кто = actor?.login ?: тело.path("author").asText("").trim()
         val ключи = тело.path("keys").mapNotNull { it.asText("").ifBlank { null } }
+        профиль.matchEntire(path)?.takeIf { method == "POST" && profile != null }?.let { м ->
+            val код = м.groupValues[1]
+            return V2Router.Ответ(
+                200,
+                when (м.groupValues[2]) {
+                    "/accept" -> profile!!.accept(проект, код, ключи, кто, тело.path("replace").asBoolean(false))
+                    "/reject" -> profile!!.reject(проект, код, ключи, кто)
+                    else -> profile!!.draft(проект, код, кто)
+                },
+            )
+        }
         return when {
+            method == "GET" && path == "/v2/guide/profile/export" && profile != null -> V2Router.Ответ(200, profile.export(проект))
             method == "GET" && path == "/v2/guide/sessions" -> V2Router.Ответ(200, guide.list(проект))
             method == "POST" && path == "/v2/guide/sessions" ->
                 V2Router.Ответ(201, guide.start(проект, кто, тело.path("scene").asText("").ifBlank { null }))

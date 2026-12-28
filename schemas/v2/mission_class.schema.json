@@ -259,6 +259,36 @@
         ]
       },
       "description": "роли и шкалы экспертизы рода миссии для запросов в foresight (§3.5)"
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "facts": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "facts",
+          "source"
+        ]
+      },
+      "description": "аналоги: прошлые миссии этого рода с ключевыми числами и источником — опора оценок ведущего (§3.2); без источника аналог не принимается"
+    },
+    "origin": {
+      "type": "string",
+      "description": "профиль проекта (§3.4): код проекта, в котором ведущий собрал профиль с РП; пусто — полка библиотеки из поставки"
     }
   },
   "required": [
