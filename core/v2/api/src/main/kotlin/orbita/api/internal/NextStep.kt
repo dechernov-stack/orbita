@@ -189,7 +189,10 @@ class NextStep(
         дней: Int?,
         поручения: List<Entity>,
     ): ObjectNode {
-        val данные = слова.path("checks").path(условие.check)
+        // Условие сцены-экземпляра несёт код узла (`node_requirements_min:CMP-0003:1`):
+        // слова у него общие для всех узлов — по имени проверки без аргументов.
+        val данные = слова.path("checks").path(условие.check).takeUnless { it.isMissingNode }
+            ?: слова.path("checks").path(условие.check.substringBefore(':'))
         val существительное = данные.path("noun").asText(условие.title)
         val ручной = данные.path("manual").asText("").ifBlank { условие.title.replaceFirstChar { it.uppercase() } }
         val виды = данные.path("kinds").map { it.asText() }
