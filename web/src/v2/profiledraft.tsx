@@ -10,6 +10,7 @@ import { ведущийApi, type Разговор } from './guide.api'
 const ЧАСТИ: Record<string, string> = {
   context: 'что за миссия', trade_space: 'оси вариантов', analyses: 'анализы рода миссии',
   budgets: 'бюджеты', expertise: 'роли экспертизы', references: 'аналоги',
+  composition: 'каркас состава', work: 'каркас работ', interfaces: 'каркас стыков', architecture: 'каркас архитектуры',
 }
 
 export function ЧерновикПрофиляПанель({ project, разговор, кто, onГотово, onОтказ }: {

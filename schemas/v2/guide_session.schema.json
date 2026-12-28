@@ -267,7 +267,9 @@
                   "expertise",
                   "references",
                   "composition",
-                  "work"
+                  "work",
+                  "interfaces",
+                  "architecture"
                 ]
               },
               "value": {

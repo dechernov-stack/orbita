@@ -6,6 +6,9 @@
 // засорения орбиты, свои роли экспертизы. Машина отбивает части, которые
 // не проходят: единица не из справочника, точка не из шаблонов, аналог без
 // источника, шкала не из классов вопроса.
+//
+// Каркасы стыков и архитектуры — свои, держатся за каркас состава; чужие
+// (орбитальные) каркасы библиотеки проекту с профилем не подсказываются.
 package orbita.api
 
 import com.fasterxml.jackson.databind.JsonNode
@@ -67,6 +70,10 @@ class ProfileBuilderTest {
         }
         val орбита = mapper.readTree(полки.resolve("ПОЛКА-КЛАСС-МИССИИ-НОО-IOT.json").toFile())
         store.create("MC-9001", "mission_class", Area.Library, null, орбита, п)
+        // Орбитальные стыки и архитектура библиотеки — без меток класса, видны всем «старым» проектам.
+        val тз = TestDbV2.repoRoot.resolve("docs/tz/v2")
+        store.create("IFT-9002", "interface_template", Area.Library, null, mapper.readTree(тз.resolve("ПОЛКА-ИНТЕРФЕЙСЫ.json").toFile()), п)
+        store.create("ARC-9002", "architecture_template", Area.Library, null, mapper.readTree(тз.resolve("ПОЛКА-АРХИТЕКТУРА-ARCADIA.json").toFile()), п)
         listOf("m2", "h", "km", "1").forEach { store.create(it, "unit", Area.Library, null, mapper.createObjectNode().put("dimension", "x").put("symbol", it), п) }
         store.create(проект, "project", область, "1", mapper.createObjectNode().put("name", "Виртуальный полигон лунохода"), п)
         store.create("intent-1", "intent", область, "2", mapper.readTree(
@@ -103,6 +110,19 @@ class ProfileBuilderTest {
         {"code":"02","name":"модель грунта","pbs_refs":["TERRAIN"]},
         {"code":"03","name":"модель шасси","pbs_refs":["CHASSIS"]},
         {"code":"04","name":"стенд HIL","pbs_refs":["HIL"]}],
+      "interfaces":[
+        {"code":"IF-TC","name":"контакт колеса с грунтом","type":"mech","a":"CHASSIS","b":"TERRAIN"},
+        {"code":"IF-HIL","name":"сигналы стенда","type":"data","a":"HIL","b":"CHASSIS"},
+        {"code":"IF-OP","name":"пульт испытателя","type":"hmi","a":"HIL","b":"OPERATOR","external":true}],
+      "architecture":{
+        "actors":[{"code":"A-ENG","name":"разработчик шасси","stakeholder_role":"потребитель"}],
+        "capabilities":[{"code":"C-01","name":"отработать проходимость","traced_to":["A-ENG"]}],
+        "functions":[
+          {"code":"F-SOIL","name":"рассчитать реакцию грунта","allocated_to":"TERRAIN"},
+          {"code":"F-MOVE","name":"рассчитать движение шасси","allocated_to":"CHASSIS"},
+          {"code":"F-RIG","name":"замкнуть контур с железом","allocated_to":["HIL","CHASSIS"]}],
+        "exchanges":[{"code":"X-1","name":"силы в пятне контакта","src":"F-SOIL","dst":"F-MOVE","interface":"IF-TC"}],
+        "chains":[{"code":"CH-1","name":"заезд по реголиту","steps":["F-MOVE","F-SOIL","F-MOVE","F-RIG"],"capability":"C-01"}]},
       "assumptions":"площадь полигона — по аналогу стендов планетоходов"}"""
 
     @Test
@@ -112,7 +132,11 @@ class ProfileBuilderTest {
         ответ = профильМодели
         val ч = ок(м, "POST", "/v2/guide/sessions/$код/profile")
         val части = ч.path("profile_draft").path("parts")
-        assertEquals(listOf("context", "trade_space", "analyses", "budgets", "expertise", "references", "composition", "work"), части.map { it.path("part").asText() })
+        assertEquals(
+            listOf("context", "trade_space", "analyses", "budgets", "expertise", "references", "composition", "work", "interfaces", "architecture"),
+            части.map { it.path("part").asText() },
+        )
+        assertEquals("участников 1, способностей 1, функций 3, обменов 1, цепочек 1", части.first { it.path("part").asText() == "architecture" }.path("words").asText())
         val отбито = ч.path("refused").joinToString(" | ") { it.asText() }
         assertTrue("ось «luck»: единица «попугаи» не из справочника" in отбито, отбито)
         assertTrue("анализ «анализ не к точке»: точка «XYZ» не из шаблонов фаз" in отбито, отбито)
@@ -151,11 +175,25 @@ class ProfileBuilderTest {
         assertEquals(listOf("01", "02", "03", "04"), взято.map { it.code }.sorted(), "WBS — своего каркаса")
         val парность = orbita.programmatics.api.ProgrammaticsFactory.gateChecks(store, программатика).of(проект, "wbs_paired")!!
         assertTrue(парность.passed, "условие сцены 12 закрыто на каркасе миссии: ${парность.why}")
-        assertEquals(listOf("PBS-PF-PJ-ROVER", "WBS-PF-PJ-ROVER"), класс.doc.path("recommended_shelves").map { it.asText() }, "профиль называет свои каркасы")
+        assertEquals(
+            listOf("PBS-PF-PJ-ROVER", "WBS-PF-PJ-ROVER", "IFT-PF-PJ-ROVER", "ARC-PF-PJ-ROVER"),
+            класс.doc.path("recommended_shelves").map { it.asText() }, "профиль называет свои каркасы",
+        )
+        // Стыки и архитектура — свои: орбитальные IFT-9002 и ARC-9002 полигону не подсказываются.
+        assertEquals(listOf("IFT-PF-PJ-ROVER"), store.projectShelves(проект, "interface_template").map { it.code })
+        val арх = store.projectShelves(проект, "architecture_template").single()
+        assertEquals("ARC-PF-PJ-ROVER", арх.code)
+        assertEquals(listOf("HIL", "CHASSIS"), арх.doc.path("functions").first { it.path("code").asText() == "F-RIG" }.path("allocated_to").map { it.asText() })
+        assertEquals("TERRAIN", арх.doc.path("functions").first().path("allocated_to").asText(), "один носитель — кодом, как у поставки")
 
         val выгрузка = ок(м, "GET", "/v2/guide/profile/export")
         assertEquals("mission_class", выгрузка.path("shelf").path("kind").asText())
         assertTrue(выгрузка.path("shelf").path("origin").isMissingNode, "в поставку — без пометы проекта")
+        assertEquals(
+            listOf("architecture_template", "interface_template", "pbs_template", "wbs_template"),
+            выгрузка.path("frames").map { it.path("kind").asText() }, "каркасы едут вместе с классом",
+        )
+        assertEquals(3, выгрузка.path("frames").first { it.path("kind").asText() == "interface_template" }.path("interfaces").size())
         assertTrue("только поставкой" in выгрузка.path("note").asText())
     }
 
@@ -170,8 +208,42 @@ class ProfileBuilderTest {
         assertTrue("смена рода миссии" in отказ.message.orEmpty())
         ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["$ключ"],"replace":true}""")
         assertEquals("PF-PJ-ROVER", store.projectMissionClass(проект)!!.code)
+        // Профиль принят без каркасов: каркас библиотеки чужой миссии ему не подсказывается.
+        assertEquals(emptyList(), store.projectShelves(проект, "interface_template").map { it.code })
+        assertEquals(emptyList(), store.projectShelves(проект, "architecture_template").map { it.code })
 
         val без = маршруты(сМоделью = false)
         assertFailsWith<IllegalStateException>("профиль новой миссии без модели не собрать") { ок(без, "POST", "/v2/guide/sessions/$код/profile") }
+    }
+
+    @Test
+    fun `стыки и архитектура мимо каркаса состава отбиваются, без принятого состава не принимаются`() {
+        val м = маршруты()
+        val код = ок(м, "POST", "/v2/guide/sessions", "{}").path("code").asText()
+        ответ = """{"name":"полигон","context":"полигон лунохода","trade_space":[],
+          "composition":[{"code":"POLY","name":"полигон","level":0,"kind":"system"},{"code":"TERRAIN","parent":"POLY","name":"грунт","level":1,"kind":"segment"}],
+          "interfaces":[{"code":"IF-X","name":"к роверу","type":"mech","a":"TERRAIN","b":"ROVER"}],
+          "architecture":{"functions":[{"code":"F-1","name":"грунт","allocated_to":"TERRAIN"},{"code":"F-2","name":"привод","allocated_to":"MOTOR"}]}}"""
+        val ч = ок(м, "POST", "/v2/guide/sessions/$код/profile")
+        val отбито = ч.path("refused").joinToString(" | ") { it.asText() }
+        assertTrue("каркас стыков: стык IF-X: сторона ROVER не из каркаса состава (внешний стык помечается external)" in отбито, отбито)
+        assertTrue("каркас архитектуры: функция F-2 распределена на узлы вне каркаса состава: MOTOR" in отбито, отбито)
+
+        // Ответ модели журнал кэширует по промпту: новая нужда проекта — новый промпт.
+        store.create("ND-0002", "need", Area.Project(проект), "3", mapper.createObjectNode().put("statement", "проверить нагрузку на грунт"), п)
+        ответ = """{"name":"полигон","context":"полигон лунохода","trade_space":[],
+          "composition":[{"code":"POLY","name":"полигон","level":0,"kind":"system"},{"code":"TERRAIN","parent":"POLY","name":"грунт","level":1,"kind":"segment"}],
+          "interfaces":[{"code":"IF-X","name":"к роверу","type":"mech","a":"TERRAIN","b":"ROVER","external":true}],
+          "architecture":{"functions":[{"code":"F-1","name":"грунт","allocated_to":"TERRAIN"},{"code":"F-2","name":"отклик","allocated_to":"POLY"}],
+            "exchanges":[{"code":"X-1","name":"нагрузка","src":"F-1","dst":"F-2","interface":"IF-NONE"}]}}"""
+        val ч2 = ок(м, "POST", "/v2/guide/sessions/$код/profile")
+        assertTrue("каркас архитектуры: обмен X-1: стык «IF-NONE» не из каркаса стыков" in ч2.path("refused").joinToString(" | ") { it.asText() })
+        val части = ч2.path("profile_draft").path("parts").associate { it.path("part").asText() to it.path("key").asText() }
+        val отказ = assertFailsWith<IllegalStateException> {
+            ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("interfaces")}"]}""")
+        }
+        assertTrue("стыки держатся за узлы каркаса состава" in отказ.message.orEmpty(), отказ.message)
+        ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("composition")}","${части.getValue("interfaces")}"]}""")
+        assertEquals(listOf("IFT-PF-PJ-ROVER"), store.projectShelves(проект, "interface_template").map { it.code })
     }
 }
