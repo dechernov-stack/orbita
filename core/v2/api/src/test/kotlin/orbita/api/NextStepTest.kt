@@ -276,4 +276,37 @@ class NextStepTest {
             "исследование внешним исполнителем модели стенда не требует — остаётся",
         )
     }
+
+    @Test
+    fun `после пилота шаг сцены 5 говорит словами, а не голым заголовком условия`() {
+        замысел()
+        listOf("Минтранс России", "Росморречфлот", "Судовладельцы").map { сторона(it) }.forEach { нужда(it) }
+        store.list(область, "need").forEach { н ->
+            router.handle("POST", "/v2/goals", п, """{"statement":"цель для ${н.code}","year":2030,"covers":["${н.code}"]}""")
+        }
+        val ш = шаг()
+        assertEquals("constraints_min:1", ш.path("check").asText())
+        assertTrue(ш.path("result").asText().contains("Сервисы"), "что откроется — словами: ${ш.path("result")}")
+        assertTrue(ш.path("why").asText().startsWith("ограничение — рамка"), ш.path("why").asText())
+        val ручной = (listOf(ш.path("action")) + ш.path("also").toList()).first { it.path("way").asText() == "manual" || it.has("do") }
+        assertFalse(ручной.path("do").asText().contains("{"), "метки подставлены")
+    }
+
+    @Test
+    fun `условие экземпляра узла находит слова по имени проверки`() {
+        val условие = orbita.process.api.ConditionView(
+            title = "системные требования элемента распределены",
+            check = "node_requirements_min:CMP-0003:1", passed = false, why = "у узла CMP-0003 требований 0 из 1",
+        )
+        val сцена = orbita.process.api.SceneView(
+            key = "A4·CMP-0003", title = "Аванпроект элемента «Полезная нагрузка»", order = 4, role = "specialist",
+            question = "", state = orbita.process.api.SceneState.OPEN, blockers = emptyList(),
+            exit = listOf(условие), instanceOf = "A4", node = "CMP-0003",
+        )
+        val фаза = orbita.process.api.PhaseView(проект, "NASA-7120", "Phase A", сцена.key, listOf(сцена), emptyList())
+        val ш = orbita.api.internal.NextStep(store, mapper).of(проект, фаза, null, null, emptyList())
+        assertEquals("node_requirements_min:CMP-0003:1", ш.path("check").asText())
+        assertTrue(ш.path("do").asText().startsWith("Распределите на элемент системные требования"), ш.path("do").asText())
+        assertTrue(ш.path("result").asText().isNotBlank(), "слова общие для всех узлов")
+    }
 }
