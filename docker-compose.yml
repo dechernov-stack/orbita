@@ -146,6 +146,10 @@ services:
       ORBITA_AI_RESEARCH_MODELS: ${ORBITA_AI_RESEARCH_MODELS:-}
       ORBITA_AI_BUDGET_USD: ${ORBITA_AI_BUDGET_USD:-}
       ORBITA_AI_CONFIRM_ABOVE_USD: ${ORBITA_AI_CONFIRM_ABOVE_USD:-}
+      # Экспертиза сервисом foresight (КОНЦЕПЦИЯ §3.5): адрес и служебный ключ.
+      # Пусто — запросы экспертизы ждут, значения остаются допущениями.
+      ORBITA_FORESIGHT_URL: ${ORBITA_FORESIGHT_URL:-}
+      ORBITA_FORESIGHT_KEY: ${ORBITA_FORESIGHT_KEY:-}
       # Снимок ссылки рендером (шип E п. 4): служба профиля `snapshot`
       # (Chromium). Пусто — страница на JS честно отказывает и просит PDF.
       ORBITA_SNAPSHOT_URL: ${ORBITA_SNAPSHOT_URL:-}

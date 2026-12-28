@@ -80,6 +80,8 @@ class V2Router(
     private val helperRoutes: HelperRoutes? = null,
     /** Ведущий по методике (Э3): разговор, предложения галками через ручные формы. */
     private val guideRoutes: GuideRoutes? = null,
+    /** Экспертиза сервисом foresight (Эк): запрос, карточка, перенос, исход. */
+    private val expertiseRoutes: ExpertiseRoutes? = null,
 ) {
 
     /**
@@ -170,6 +172,7 @@ class V2Router(
             ?: sourceRoutes?.handle(method, path, query, body, actor)
             ?: helperRoutes?.handle(method, path, query, body, actor)
             ?: guideRoutes?.handle(method, path, query, body, actor)
+            ?: expertiseRoutes?.handle(method, path, query, body, actor)
             ?: searchRoutes?.handle(method, path, query)
 
     /**

@@ -6,7 +6,8 @@
 // называет: решает РП. Где проект, ведущий берёт у сервера («Сейчас»).
 import { useCallback, useEffect, useState } from 'react'
 import './bridge.css'
-import { ведущийApi, type Разговор } from './guide.api'
+import { ведущийApi, type НаЭкспертизу, type Разговор } from './guide.api'
+import { экспертизаApi } from './expertise.api'
 
 export function GuidePanel({ project, автор, onChanged }: { project: string; автор: string; onChanged?: () => void }) {
   const [разговор, setРазговор] = useState<Разговор | null>(null)
@@ -41,6 +42,14 @@ export function GuidePanel({ project, автор, onChanged }: { project: string
     const ход = (код: string) => ведущийApi.сказать(project, код, текст, кто)
     сделать(разговор ? ход(разговор.code) : ведущийApi.начать(project, кто).then((р) => ход(р.code)))
     setРеплика('')
+  }
+
+  const поставить = (э: НаЭкспертизу) => {
+    setЗанято(true); setОтказ(null)
+    экспертизаApi.поставить(project, { object: э.object, question_class: э.question_class, question: э.question, author: кто })
+      .then(() => onChanged?.())
+      .catch((e) => setОтказ(String(e.message ?? e)))
+      .finally(() => setЗанято(false))
   }
 
   const помехаСказать = занято ? 'ведущий думает' : реплика.trim() === '' ? 'напишите, что хотите сделать или спросить' : null
@@ -117,7 +126,14 @@ export function GuidePanel({ project, автор, onChanged }: { project: string
           {(разговор?.expertise ?? []).length > 0 && (
             <div>
               <b>Стоит поставить на экспертизу</b>
-              <ul>{разговор!.expertise!.map((э) => <li key={`${э.turn}-${э.object}-${э.question}`}>{э.object}: {э.question}{э.why ? ` — ${э.why}` : ''}</li>)}</ul>
+              <ul>{разговор!.expertise!.map((э) => (
+                <li key={`${э.turn}-${э.object}-${э.question}`}>
+                  {э.object}: {э.question}{э.why ? ` — ${э.why}` : ''}{' '}
+                  <button type="button" className="v2-link" disabled={занято}
+                    title={занято ? 'идёт запись' : 'поставить на экспертизу foresight: решение ваше, ведущий только предложил'}
+                    onClick={() => поставить(э)}>поставить</button>
+                </li>
+              ))}</ul>
             </div>
           )}
           {(разговор?.refused ?? []).length > 0 && (

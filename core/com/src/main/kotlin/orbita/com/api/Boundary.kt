@@ -505,6 +505,20 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
             sourceRoutes = источники,
             helperRoutes = orbita.api.internal.HelperRoutes(помощники, mapper),
             guideRoutes = orbita.api.internal.GuideRoutes(ведущий, mapper),
+            // Экспертиза сервисом foresight (§3.5): адрес и ключ — окружением стенда;
+            // нет их — запросы ждут, значения остаются допущениями.
+            expertiseRoutes = orbita.api.internal.ExpertiseRoutes(
+                orbita.api.internal.Expertise(
+                    store, mapper, orbita.api.internal.HttpExpertiseClient.fromEnv(mapper),
+                    правка = { p, код, поля, кто, зачем ->
+                        val тело = mapper.createObjectNode().put("author", кто).put("reason", зачем)
+                        тело.set<JsonNode>("fields", поля)
+                        черезМаршруты("PATCH", "/v2/entities/$код", p, тело.toString())
+                    },
+                    источник = { p, тело -> источники.handle("POST", "/v2/sources", mapOf("project" to p), тело.toString(), null) },
+                ),
+                mapper,
+            ),
             // Замер (пункт 8 карты): маршрут — сцены и точки шаблонов обеих
             // фаз, время до точки — по решениям точек, расход — по бюджету.
             trialRoutes = orbita.api.internal.TrialRoutes(

@@ -102,9 +102,10 @@
       "enum": [
         "document",
         "expert",
-        "assumption"
+        "assumption",
+        "expertise"
       ],
-      "description": "document — абзац материала с якорем; expert — слово специалиста, весит после его подтверждения; assumption — объявленное допущение с владельцем и точкой"
+      "description": "document — абзац материала с якорем; expert — слово специалиста, весит после его подтверждения; assumption — объявленное допущение с владельцем и точкой; expertise — карточка экспертизы foresight (КОНЦЕПЦИЯ §3.5): основание, когда оценку решили люди, до того — допущение"
     },
     "material": {
       "type": "string",
@@ -145,6 +146,18 @@
     "validation": {
       "type": "string",
       "description": "чем подтвердится"
+    },
+    "expertise": {
+      "type": "string",
+      "description": "ссылка на вид: expertise_request для expertise: запрос экспертизы, чья карточка — основание"
+    },
+    "expertise_status": {
+      "enum": [
+        "screening",
+        "with_experts",
+        "decided"
+      ],
+      "description": "для expertise: этаж карточки на момент применения; основание — только decided"
     },
     "author": {
       "type": "string",
