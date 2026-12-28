@@ -10,6 +10,11 @@
 // по своему профилю: оси вариантов, условия анализов, роли экспертизы. Кода
 // под новую миссию не пишут.
 //
+// Каркасы миссии — состав, работы, стыки и архитектура (участники, функции,
+// обмены, цепочки) — ложатся полками проекта. Стыки держатся за узлы каркаса
+// состава, функции распределены на его узлы, обмены идут по стыкам каркаса:
+// машина отбивает ссылки мимо каркасов.
+//
 // В библиотеку профиль проекта попадает только поставкой по решению
 // владельца (правило ТЗ §6.3): выгрузка отдаёт его в формате полки.
 package orbita.api.internal
@@ -82,6 +87,22 @@ class ProfileBuilder(
         val коды = узлы?.map { it.path("code").asText() }?.toSet().orEmpty()
         val пакеты = try { работы(у.path("work"), коды) } catch (e: Отбито) { отбито += "каркас работ: ${e.message}"; null }
         пакеты?.takeIf { it.size() > 0 }?.let { р -> часть("work", р, "${р.size()} пакетов: " + р.take(6).joinToString(", ") { it.path("name").asText() } + if (р.size() > 6) "…" else "") }
+        // Стыки и архитектура держатся за узлы каркаса состава: без него их не к чему привязать.
+        val связи = if (у.path("interfaces").size() == 0) null else if (коды.isEmpty()) {
+            отбито += "каркас стыков: нет каркаса состава — стыки не к чему привязать"; null
+        } else try { стыки(у.path("interfaces"), коды) } catch (e: Отбито) { отбито += "каркас стыков: ${e.message}"; null }
+        связи?.takeIf { it.size() > 0 }?.let { с -> часть("interfaces", с, "${с.size()} стыков: " + с.take(6).joinToString(", ") { "${it.path("name").asText()} (${it.path("a").asText()}–${it.path("b").asText()})" } + if (с.size() > 6) "…" else "") }
+        val кодыСтыков = связи?.map { it.path("code").asText() }?.toSet().orEmpty()
+        val арх = if (!у.path("architecture").isObject) null else if (коды.isEmpty()) {
+            отбито += "каркас архитектуры: нет каркаса состава — функции не на что распределить"; null
+        } else try { архитектура(у.path("architecture"), коды, кодыСтыков) } catch (e: Отбито) { отбито += "каркас архитектуры: ${e.message}"; null }
+        арх?.let { а ->
+            часть(
+                "architecture", а,
+                "участников ${а.path("actors").size()}, способностей ${а.path("capabilities").size()}, функций ${а.path("functions").size()}, " +
+                    "обменов ${а.path("exchanges").size()}, цепочек ${а.path("chains").size()}",
+            )
+        }
 
         val д = запись.doc.deepCopy<ObjectNode>()
         val черновик = д.putObject("profile_draft").put("name", у.path("name").asText("").ifBlank { "профиль проекта $project" })
@@ -118,14 +139,28 @@ class ProfileBuilder(
             н.put("code", "PF-$project").put("name", черновик.path("name").asText()).put("origin", project)
             н.putArray("recommended_shelves"); н.putArray("mandatory_models"); н.putArray("default_constraints")
         })
+        // Стыки и архитектура ссылаются на узлы каркаса состава, обмены — на стыки:
+        // без принятой опоры каркас ссылался бы в пустоту.
+        fun принята(вид: String) = черновик.path("parts").any { ч ->
+            ч.path("part").asText() == вид && (ч.path("state").asText() == "accepted" || ч.path("key").asText() in keys)
+        }
         keys.forEach { ключ ->
             val ч = черновик.path("parts").firstOrNull { it.path("key").asText() == ключ } as? ObjectNode
                 ?: throw NoSuchElementException("части «$ключ» в черновике нет")
             check(ч.path("state").asText() == "pending") { "часть «$ключ» уже решена" }
             when (val вид = ч.path("part").asText()) {
                 "context" -> профиль.put("prompt_context", ч.path("value").asText())
-                "composition" -> каркас(project, "pbs_template", "PBS-PF-$project", "nodes", ч.path("value"), профиль, author)
-                "work" -> каркас(project, "wbs_template", "WBS-PF-$project", "packages", ч.path("value"), профиль, author)
+                "composition" -> каркас(project, "pbs_template", "PBS-PF-$project", mapper.createObjectNode().set("nodes", ч.path("value")), профиль, author)
+                "work" -> каркас(project, "wbs_template", "WBS-PF-$project", mapper.createObjectNode().set("packages", ч.path("value")), профиль, author)
+                "interfaces" -> {
+                    check(принята("composition")) { "стыки держатся за узлы каркаса состава: примите его вместе со стыками или раньше" }
+                    каркас(project, "interface_template", "IFT-PF-$project", mapper.createObjectNode().set("interfaces", ч.path("value")), профиль, author)
+                }
+                "architecture" -> {
+                    check(принята("composition")) { "функции распределены на узлы каркаса состава: примите его вместе с архитектурой или раньше" }
+                    check(ч.path("value").path("exchanges").isEmpty || принята("interfaces")) { "обмены идут по стыкам каркаса: примите каркас стыков вместе с архитектурой или раньше" }
+                    каркас(project, "architecture_template", "ARC-PF-$project", ч.path("value").deepCopy(), профиль, author)
+                }
                 else -> профиль.set<JsonNode>(вид, ч.path("value"))
             }
             ч.put("state", "accepted")
@@ -164,15 +199,20 @@ class ProfileBuilder(
         у.remove("origin")
         val ответ = mapper.createObjectNode().put("kind", "mission_class")
         у.properties().forEach { (к, в) -> ответ.set<JsonNode>(к, в) }
-        return mapper.createObjectNode().put("note", "полка библиотеки — только поставкой: положите файл в полки-порождённые и загрузите load_shelves.py; код класса смените на код библиотеки")
-            .also { it.set<JsonNode>("shelf", ответ) }
+        // Каркасы профиля едут вместе с классом: класс называет их в recommended_shelves.
+        val каркасы = mapper.createArrayNode()
+        orbita.kernel.api.КАРКАСЫ_ПРОФИЛЯ.sorted().forEach { вид ->
+            store.list(Area.Project(project), вид).filter { it.status != "cancelled" }.forEach { к ->
+                каркасы.addObject().put("kind", вид).put("code", к.code).also { н -> к.doc.properties().forEach { (поле, в) -> н.set<JsonNode>(поле, в) } }
+            }
+        }
+        return mapper.createObjectNode().put("note", "полка библиотеки — только поставкой: положите файлы в полки-порождённые и загрузите load_shelves.py; коды класса и каркасов смените на коды библиотеки")
+            .also { it.set<JsonNode>("shelf", ответ); it.set<JsonNode>("frames", каркасы) }
     }
 
     /** Каркас профиля проекта: запись в проекте, профиль называет её своей полкой. */
-    private fun каркас(project: String, вид: String, код: String, поле: String, значение: JsonNode, профиль: ObjectNode, author: String) {
+    private fun каркас(project: String, вид: String, код: String, д: ObjectNode, профиль: ObjectNode, author: String) {
         val область = Area.Project(project)
-        val д = mapper.createObjectNode()
-        д.set<JsonNode>(поле, значение)
         val был = store.byCode(область, код)
         if (был != null) store.update(был.id, д, Provenance(Channel.MANUAL, author))
         else store.create(код, вид, область, null, д, Provenance(Channel.MANUAL, author))
@@ -225,6 +265,105 @@ class ProfileBuilder(
         }
         м.forEach { у -> у.path("parent").asText("").takeIf { it.isNotBlank() && it !in коды }?.let { throw Отбито("у пакета ${у.path("code").asText()} родитель «$it» не из каркаса") } }
         return м
+    }
+
+    private val ТИПЫ_СТЫКА = setOf("RF", "power", "data", "thermal", "mech", "env", "hmi", "org")
+
+    /**
+     * Каркас стыков: стык — ребро между двумя узлами каркаса состава. Внешний
+     * стык (`external`) одной стороной смотрит наружу — она может быть вне
+     * каркаса, другая всё равно в нём.
+     */
+    private fun стыки(н: JsonNode, узлы: Set<String>): ArrayNode? {
+        if (!н.isArray || н.isEmpty) return null
+        val м = mapper.createArrayNode()
+        val коды = mutableSetOf<String>()
+        н.forEach { с ->
+            val код = с.path("code").asText("").trim()
+            if (код.isBlank() || !коды.add(код)) throw Отбито("код стыка пуст или повторён: «$код»")
+            val тип = с.path("type").asText("")
+            if (тип !in ТИПЫ_СТЫКА) throw Отбито("стык $код: тип «$тип» не из ${ТИПЫ_СТЫКА.joinToString(" · ")}")
+            val а = с.path("a").asText("").trim()
+            val б = с.path("b").asText("").trim()
+            val внешний = с.path("external").asBoolean(false)
+            val мимо = listOf(а, б).filter { it !in узлы }
+            if (а.isBlank() || б.isBlank()) throw Отбито("стык $код: нужны обе стороны a и b")
+            if (мимо.size == 2 || (мимо.isNotEmpty() && !внешний)) {
+                throw Отбито("стык $код: сторона ${мимо.joinToString(", ")} не из каркаса состава" + if (!внешний) " (внешний стык помечается external)" else "")
+            }
+            м.addObject().put("code", код).put("name", с.path("name").asText("").ifBlank { throw Отбито("стык $код без имени") })
+                .put("type", тип).put("a", а).put("b", б)
+                .put("direction", с.path("direction").asText("").trim().ifBlank { "двусторонняя" })
+                .put("default_take", с.path("default_take").asBoolean(true))
+                .also { х ->
+                    х.putArray("requirement_classes").also { к -> с.path("requirement_classes").forEach { к.add(it.asText()) } }
+                    с.path("standard").asText("").trim().ifBlank { null }?.let { х.put("standard", it) }
+                    if (внешний) х.put("external", true)
+                }
+        }
+        return м
+    }
+
+    /**
+     * Каркас архитектуры по Arcadia: участники и способности (OA), функции,
+     * обмены и цепочки (SA). Функция распределена на узел каркаса состава,
+     * обмен связывает функции каркаса по стыку каркаса, шаг цепочки — функция
+     * каркаса, способность ведёт к участнику или цели.
+     */
+    private fun архитектура(н: JsonNode, узлы: Set<String>, стыки: Set<String>): ObjectNode {
+        val у = mapper.createObjectNode()
+        fun коды(поле: String, что: String, свои: (JsonNode, String, ObjectNode) -> Unit): Set<String> {
+            val м = у.putArray(поле)
+            val все = mutableSetOf<String>()
+            н.path(поле).forEach { э ->
+                val код = э.path("code").asText("").trim()
+                if (код.isBlank() || !все.add(код)) throw Отбито("код $что пуст или повторён: «$код»")
+                val имя = э.path("name").asText("").trim().ifBlank { throw Отбито("$что $код без имени") }
+                свои(э, код, м.addObject().put("code", код).put("name", имя))
+            }
+            return все
+        }
+        val участники = коды("actors", "участника") { э, код, х ->
+            х.put("stakeholder_role", э.path("stakeholder_role").asText("").trim().ifBlank { throw Отбито("участник $код без роли стороны") })
+        }
+        коды("capabilities", "способности") { э, код, х ->
+            val к = э.path("traced_to")
+            val цели = if (к.isArray) к.map { it.asText() } else listOfNotNull(к.asText("").ifBlank { null })
+            if (цели.isEmpty()) throw Отбито("способность $код ни к чему не ведёт: traced_to")
+            х.putArray("traced_to").also { а -> цели.forEach { а.add(it) } }
+        }
+        коды("activities", "деятельности") { э, код, х ->
+            val кто = э.path("actor").asText("").trim()
+            if (кто !in участники) throw Отбито("деятельность $код: участник «$кто» не из каркаса")
+            х.put("actor", кто)
+        }
+        val функции = коды("functions", "функции") { э, код, х ->
+            val на = э.path("allocated_to").let { if (it.isArray) it.map { а -> а.asText() } else listOfNotNull(it.asText("").ifBlank { null }) }
+            if (на.isEmpty()) throw Отбито("функция $код без носителя: функция без узла — не архитектура")
+            на.filter { it !in узлы }.takeIf { it.isNotEmpty() }?.let { throw Отбито("функция $код распределена на узлы вне каркаса состава: ${it.joinToString(", ")}") }
+            val слой = э.path("layer").asText("SA").ifBlank { "SA" }
+            if (слой !in setOf("SA", "LA")) throw Отбито("функция $код: слой SA или LA")
+            // Один носитель — кодом, как у полок поставки; несколько — перечнем.
+            if (на.size == 1) х.put("allocated_to", на.single()) else х.putArray("allocated_to").also { а -> на.forEach { а.add(it) } }
+            х.put("layer", слой).put("default_take", э.path("default_take").asBoolean(true))
+        }
+        if (функции.isEmpty()) throw Отбито("нет функций: архитектура без функций — это перечень участников")
+        коды("exchanges", "обмена") { э, код, х ->
+            val откуда = э.path("src").asText("").trim()
+            val куда = э.path("dst").asText("").trim()
+            listOf(откуда, куда).filter { it !in функции }.takeIf { it.isNotEmpty() }?.let { throw Отбито("обмен $код: функции ${it.joinToString(", ")} не из каркаса") }
+            val стык = э.path("interface").asText("").trim()
+            if (стык !in стыки) throw Отбито("обмен $код: стык «$стык» не из каркаса стыков")
+            х.put("src", откуда).put("dst", куда).put("interface", стык)
+        }
+        коды("chains", "цепочки") { э, код, х ->
+            val шаги = э.path("steps").map { it.asText().trim() }
+            if (шаги.size < 2) throw Отбито("цепочка $код: меньше двух шагов — это функция, а не цепочка")
+            шаги.filter { it !in функции }.takeIf { it.isNotEmpty() }?.let { throw Отбито("цепочка $код: шаги ${it.joinToString(", ")} не из функций каркаса") }
+            х.putArray("steps").also { а -> шаги.forEach { а.add(it) } }
+            э.path("capability").asText("").trim().ifBlank { null }?.let { х.put("capability", it) }
+        }
+        return у
     }
 
     private val ключ = Regex("^[a-z][a-z0-9_]*$")
@@ -304,7 +443,9 @@ class ProfileBuilder(
         appendLine("Точки фаз: ${точкиШаблонов().joinToString(" · ")}. Виды бюджета: ${ВИДЫ_БЮДЖЕТА.joinToString(" · ")}. Шкалы ролей: ${Expertise.КЛАССЫ.joinToString(" · ")}.")
         appendLine("Каркас состава (composition) — дерево узлов этой миссии: ровно одна система уровня 0, ниже сегменты, элементы, подсистемы (kind: system·segment·element·subsystem·assembly·unit).")
         appendLine("Каркас работ (work) — пакеты WBS: код, имя, родитель, pbs_refs — коды узлов состава, которые пакет делает; сквозной пакет (управление, СИ) — без pbs_refs.")
-        appendLine("Ответь JSON: name, match, context, trade_space [{axis,name,unit,values}], analyses [{key,name,gate,note}], budgets [{kind,gate,name,keys,unit}] (свой вид — с keys: ключами параметров узлов), expertise [{role,title,focus,scales}], references [{name,year,facts,source}], composition [{code,parent,name,level,kind}], work [{code,parent,name,pbs_refs,cross_cutting}], assumptions.")
+        appendLine("Каркас стыков (interfaces) — рёбра между узлами состава: a и b — коды узлов; тип ${ТИПЫ_СТЫКА.joinToString("·")}; стык наружу (к пользователю, внешней системе) — external: true, тогда одна сторона может быть вне состава.")
+        appendLine("Каркас архитектуры (architecture) по Arcadia: actors [{code,name,stakeholder_role}], capabilities [{code,name,traced_to}], functions [{code,name,allocated_to — код узла состава,layer SA}], exchanges [{code,name,src,dst — коды функций,interface — код стыка}], chains [{code,name,steps — коды функций по порядку,capability}].")
+        appendLine("Ответь JSON: name, match, context, trade_space [{axis,name,unit,values}], analyses [{key,name,gate,note}], budgets [{kind,gate,name,keys,unit}] (свой вид — с keys: ключами параметров узлов), expertise [{role,title,focus,scales}], references [{name,year,facts,source}], composition [{code,parent,name,level,kind}], work [{code,parent,name,pbs_refs,cross_cutting}], interfaces [{code,name,type,a,b,direction,external}], architecture {actors,capabilities,functions,exchanges,chains}, assumptions.")
     }
 
     private fun схема(): JsonNode = mapper.readTree(
@@ -312,7 +453,8 @@ class ProfileBuilder(
             "trade_space":{"type":"array","items":{"type":"object"}},"analyses":{"type":"array","items":{"type":"object"}},
             "budgets":{"type":"array","items":{"type":"object"}},"expertise":{"type":"array","items":{"type":"object"}},
             "references":{"type":"array","items":{"type":"object"}},"composition":{"type":"array","items":{"type":"object"}},
-            "work":{"type":"array","items":{"type":"object"}},"assumptions":{"type":"string"}},"required":["name","context","trade_space"]}""",
+            "work":{"type":"array","items":{"type":"object"}},"interfaces":{"type":"array","items":{"type":"object"}},
+            "architecture":{"type":"object"},"assumptions":{"type":"string"}},"required":["name","context","trade_space"]}""",
     )
 
     private fun точкиШаблонов(): Set<String> =

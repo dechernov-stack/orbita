@@ -30,6 +30,10 @@ fun EntityStore.projectShelves(project: String, kind: String): List<Entity> {
         if (свои.isNotEmpty()) return свои
     }
     val mission = projectMissionClass(project)
+    // Профиль проекта — миссия, которой в библиотеке нет: каркаса, которого он
+    // не собрал, у неё нет. Каркас библиотеки — чужой миссии (стыки КА,
+    // функции группировки), подсказывать его полигону лунохода нельзя.
+    if (kind in КАРКАСЫ_ПРОФИЛЯ && mission != null && mission.area is Area.Project) return emptyList()
     val tag = mission?.let { "mission:" + it.code }
     val available = list(Area.Library, kind).filter { row ->
         val scopes = row.doc.path("tags").map { it.asText() }.filter { it.startsWith("mission:") }

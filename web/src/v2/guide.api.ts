@@ -45,6 +45,7 @@ export interface Разговор {
 export interface ЧастьПрофиля {
   key: string
   part: 'context' | 'trade_space' | 'analyses' | 'budgets' | 'expertise' | 'references'
+    | 'composition' | 'work' | 'interfaces' | 'architecture'
   words: string
   assumptions?: string
   state: 'pending' | 'accepted' | 'rejected'
