@@ -9,6 +9,12 @@
 //
 // На конце прогона меры снимаются в запись: позднейшие правки проекта их не
 // меняют. Клиент ничего не считает — минуты, проценты и слова отдаёт сервер.
+//
+// Этап Э5 концепции ведущего: третий путь — `guide`, проход разговором с
+// ведущим по методике. Сравниваются любые два разных пути; база — более ранний
+// из них (нынешний → с ведением → с ведущим). К мерам цели добавлены меры
+// ведущего: ответы и их цена, предложения и решения РП по ним, экспертиза,
+// профиль миссии — библиотечный или собранный в разговоре.
 package orbita.api.internal
 
 import com.fasterxml.jackson.databind.JsonNode
@@ -21,6 +27,7 @@ import orbita.kernel.api.Channel
 import orbita.kernel.api.Entity
 import orbita.kernel.api.EntityStore
 import orbita.kernel.api.Provenance
+import orbita.kernel.api.projectMissionClass
 import java.time.Duration
 import java.time.OffsetDateTime
 import kotlin.math.roundToInt
@@ -38,6 +45,8 @@ class TrialRoutes(
     private val расход: (String) -> Pair<Double, Int>?,
     /** Источники значений: счёт по состояниям (`Sourcing`); null — реестра нет. */
     private val источники: (String) -> Map<String, Int>? = { null },
+    /** Расход бюджета по видам вызова: доля ведущего; null — бюджета нет. */
+    private val поВидам: (String) -> Map<String, Double>? = { null },
     private val сейчас: () -> OffsetDateTime = { OffsetDateTime.now() },
 ) {
     data class Маршрут(val scenes: List<Pair<String, String>>, val gates: List<Pair<String, String>>)
@@ -119,7 +128,7 @@ class TrialRoutes(
     private fun начать(проект: String, тело: ObjectNode, автор: String): Entity {
         val область = Area.Project(проект)
         val путь = тело.path("path").asText("")
-        require(путь in ПУТИ) { "укажите path — current (нынешний путь) или guided (с ведением)" }
+        require(путь in ПУТИ) { "укажите path — current (нынешний путь), guided (с ведением) или guide (с ведущим)" }
         val миссия = тело.path("mission").asText("").trim()
         require(миссия.isNotBlank()) { "укажите mission — одна миссия в обоих прогонах, иначе время не сравнить" }
         val кто = тело.path("tester").asText("").trim()
@@ -193,7 +202,58 @@ class TrialRoutes(
         у.putArray("unchecked_scenes").also { а -> маршрут().scenes.filter { it.first !in есть }.forEach { а.add(it.first) } }
         расход(проект)?.let { (usd, безЦены) -> у.put("cost_usd", Math.round(usd * 100) / 100.0).put("unpriced", безЦены) }
         источники(проект)?.let { счёт -> у.putObject("sources").also { и -> счёт.forEach { (к, н) -> и.put(к, н) } } }
+        ведущий(проект, д, начало, до, у)
         return у
+    }
+
+    private fun вОкне(at: String, начало: OffsetDateTime, до: OffsetDateTime): Boolean =
+        runCatching { OffsetDateTime.parse(at) }.getOrNull()?.let { !it.isBefore(начало) && !it.isAfter(до) } ?: false
+
+    /**
+     * Меры ведущего (Э5): что сказал ведущий и во что обошёлся, что из
+     * предложенного принял РП, что ушло на экспертизу, по какому профилю шла
+     * миссия. Всё — в окне прогона: от создания проекта до момента снимка.
+     */
+    private fun ведущий(проект: String, д: JsonNode, начало: OffsetDateTime, до: OffsetDateTime, у: ObjectNode) {
+        val область = Area.Project(проект)
+        var ответы = 0
+        var реплики = 0
+        val предложено = mutableMapOf("accepted" to 0, "rejected" to 0, "pending" to 0)
+        var отбито = 0
+        store.list(область, "guide_session").forEach { с ->
+            val ходы = с.doc.path("turns").filter { вОкне(it.path("at").asText(""), начало, до) }
+            ответы += ходы.count { it.path("role").asText() == "guide" }
+            реплики += ходы.count { it.path("role").asText() == "pm" }
+            val номера = ходы.map { it.path("n").asInt() }.toSet()
+            с.doc.path("proposals").filter { it.path("turn").asInt() in номера }.forEach { п ->
+                // Решение после снимка ещё не принято: на момент снимка предложение ждёт.
+                val решено = п.path("state").asText() != "pending" && вОкне(п.path("at").asText(""), начало, до)
+                val состояние = if (решено) п.path("state").asText() else "pending"
+                предложено[состояние] = (предложено[состояние] ?: 0) + 1
+            }
+            if (!с.createdAt.isAfter(до)) отбито += с.doc.path("refused").size()
+        }
+        val г = у.putObject("guide").put("turns", ответы).put("pm_turns", реплики)
+        г.putObject("proposals").also { п -> предложено.forEach { (к, н) -> п.put(к, н) } }
+        г.put("refused", отбито)
+        поВидам(проект)?.let { в -> г.put("cost_usd", Math.round(ВИДЫ_ВЕДУЩЕГО.sumOf { в[it] ?: 0.0 } * 100) / 100.0) }
+
+        val запросы = store.list(область, "expertise_request").filter { !it.createdAt.isBefore(начало) && !it.createdAt.isAfter(до) }
+        у.putObject("expertise")
+            .put("requests", запросы.size)
+            .put("decided", запросы.count { it.doc.path("state").asText() == "decided" })
+            .put("applied", запросы.count { вОкне(it.doc.path("applied").path("at").asText(""), начало, до) })
+
+        val класс = store.projectMissionClass(проект)
+        val пр = у.putObject("profile")
+        if (класс == null) {
+            пр.putNull("code")
+        } else {
+            пр.put("code", класс.code).put("name", класс.doc.path("name").asText(""))
+            val свой = класс.area is Area.Project
+            пр.put("from_project", свой)
+            if (свой && !класс.createdAt.isBefore(начало) && !класс.createdAt.isAfter(до)) пр.put("minutes", минуты(д, класс.createdAt))
+        }
     }
 
     private fun счёт(д: JsonNode, вид: String) = д.path("marks").count { it.path("kind").asText() == вид }
@@ -281,6 +341,51 @@ class TrialRoutes(
         ноль("exits", "exit", "Выходы из интерфейса")
         ноль("help", "help", "Обращения к разработчику")
         ноль("silent", "silent", "Отказы без причины")
+
+        // Меры ведущего (Э5): цели у них нет — это разбор, куда ушло время и деньги.
+        val г = м.path("guide")
+        if (г.isObject) {
+            val ответы = г.path("turns").asInt()
+            строка(
+                "guide_turns", "Ответы ведущего", "разбор: сколько разговора понадобилось", ответы.toDouble(),
+                "ответов $ответы на реплики ${г.path("pm_turns").asInt()}" +
+                    (г.path("cost_usd").takeIf { it.isNumber }?.let { " · вызовы ведущего ${деньги(it.asDouble())}" } ?: ""),
+                null,
+            )
+            val п = г.path("proposals")
+            val принято = п.path("accepted").asInt()
+            val всего = принято + п.path("rejected").asInt() + п.path("pending").asInt()
+            строка(
+                "guide_proposals", "Предложения ведущего", "решает РП: принятое число — допущение до точки", принято.toDouble(),
+                (if (всего == 0) "предложений не было" else
+                    "принято $принято из $всего, отклонено ${п.path("rejected").asInt()}, ждут ${п.path("pending").asInt()}") +
+                    (г.path("refused").asInt().takeIf { it > 0 }?.let { "; отбито машиной $it" } ?: ""),
+                null,
+            )
+        }
+        val э = м.path("expertise")
+        if (э.isObject) {
+            val н = э.path("requests").asInt()
+            строка(
+                "expertise", "Экспертиза", "оценки без основания уходят на экспертизу", н.toDouble(),
+                if (н == 0) "запросов не было" else "запросов $н: решено ${э.path("decided").asInt()}, перенесено в записи ${э.path("applied").asInt()}",
+                null,
+            )
+        }
+        val пр = м.path("profile")
+        if (пр.isObject) {
+            строка(
+                "profile", "Профиль миссии", "род миссии — без нового кода", пр.path("minutes").takeIf { it.isNumber }?.asDouble(),
+                when {
+                    !пр.path("code").isTextual -> "профиля нет: проект без класса миссии"
+                    пр.path("from_project").asBoolean() ->
+                        "${пр.path("code").asText()} «${пр.path("name").asText()}» — собран в проекте" +
+                            (пр.path("minutes").takeIf { it.isNumber }?.let { ", принят на ${время(it.asDouble())} работы" } ?: "")
+                    else -> "${пр.path("code").asText()} «${пр.path("name").asText()}» — из библиотеки"
+                },
+                null,
+            )
+        }
         return а
     }
 
@@ -289,61 +394,94 @@ class TrialRoutes(
     private fun сравнение(проект: String, другой: String): ObjectNode {
         val а = прогоны(проект).firstOrNull() ?: throw IllegalStateException("в проекте $проект прогона нет")
         val б = прогоны(другой).firstOrNull() ?: throw IllegalStateException("в проекте $другой прогона нет")
-        val пути = setOf(а.doc.path("path").asText(), б.doc.path("path").asText())
-        check(пути == ПУТИ) { "оба прогона одним путём: сравнивают нынешний путь с ведением" }
-        val (нын, вед) = if (а.doc.path("path").asText() == "current") (проект to а) to (другой to б) else (другой to б) to (проект to а)
-        val вН = вид(нын.first, нын.second)
-        val вВ = вид(вед.first, вед.second)
-        val у = mapper.createObjectNode()
-        у.set<JsonNode>("current", вН)
-        у.set<JsonNode>("guided", вВ)
-        val предупреждения = у.putArray("warnings")
-        if (вН.path("mission").asText().trim().lowercase() != вВ.path("mission").asText().trim().lowercase()) {
-            предупреждения.add("миссии названы по-разному («${вН.path("mission").asText()}» и «${вВ.path("mission").asText()}»): время сравнимо, только если миссия одна")
+        check(а.doc.path("path").asText() != б.doc.path("path").asText()) {
+            "оба прогона одним путём (${ИМЕНА[а.doc.path("path").asText()]}): сравнивают два разных пути"
         }
-        listOf(вН, вВ).filter { it.path("stage").asText() != "finished" }.forEach {
+        // База — более ранний путь: нынешний против ведения, ведение против ведущего.
+        val (база, проба) = listOf(проект to а, другой to б).sortedBy { ПУТИ.indexOf(it.second.doc.path("path").asText()) }
+        val вБ = вид(база.first, база.second)
+        val вП = вид(проба.first, проба.second)
+        val имяБ = ИМЕНА.getValue(вБ.path("path").asText())
+        val имяП = ИМЕНА.getValue(вП.path("path").asText())
+        val у = mapper.createObjectNode()
+        у.set<JsonNode>("base", вБ)
+        у.set<JsonNode>("tried", вП)
+        у.put("base_label", имяБ).put("tried_label", имяП)
+        val предупреждения = у.putArray("warnings")
+        if (вБ.path("mission").asText().trim().lowercase() != вП.path("mission").asText().trim().lowercase()) {
+            предупреждения.add("миссии названы по-разному («${вБ.path("mission").asText()}» и «${вП.path("mission").asText()}»): время сравнимо, только если миссия одна")
+        }
+        родМиссии(база.first, проба.first)?.let { предупреждения.add(it) }
+        listOf(вБ, вП).filter { it.path("stage").asText() != "finished" }.forEach {
             предупреждения.add("прогон ${it.path("code").asText()} ещё не завершён: его меры на сейчас")
         }
-        if (вН.path("tester").asText().trim() == вВ.path("tester").asText().trim()) {
+        if (вБ.path("tester").asText().trim() == вП.path("tester").asText().trim()) {
             предупреждения.add("оба прогона прошёл один человек: второй прогон быстрее уже потому, что миссия знакома")
         }
-
-        val минН = вН.path("gates").associate { it.path("gate").asText() to it.path("minutes").asDouble() }
-        val минВ = вВ.path("gates").associate { it.path("gate").asText() to it.path("minutes").asDouble() }
-        val строки = у.putArray("gates")
-        маршрут().gates.forEach { (ключ, имя) ->
-            val н = минН[ключ]
-            val в = минВ[ключ]
-            if (н == null && в == null) return@forEach
-            строки.addObject().put("gate", ключ).put("title", имя)
-                .put("current", н?.let { время(it) } ?: "не пройдена").put("guided", в?.let { время(it) } ?: "не пройдена")
-                .put("words", if (н != null && в != null) разница(н, в) else "сравнить нельзя: точку прошёл один прогон")
-        }
-        у.putArray("measures").also { м ->
-            вН.path("measures").forEachIndexed { i, мН ->
-                val мВ = вВ.path("measures").get(i)
-                м.addObject().put("key", мН.path("key").asText()).put("label", мН.path("label").asText()).put("target", мН.path("target").asText())
-                    .put("current", мН.path("words").asText()).put("guided", мВ.path("words").asText())
-                    .also { х -> if (мВ.path("ok").isBoolean) х.put("guided_ok", мВ.path("ok").asBoolean()) else х.putNull("guided_ok") }
+        listOf(вБ, вП).filter { it.path("path").asText() != "guide" }.forEach { в ->
+            val ответы = в.path("measures").firstOrNull { it.path("key").asText() == "guide_turns" }?.path("value")?.asInt() ?: 0
+            if (ответы > 0) {
+                предупреждения.add("в прогоне ${в.path("code").asText()} (${ИМЕНА[в.path("path").asText()]}) был разговор с ведущим — ответов $ответы: путь не чистый")
             }
         }
-        val общая = маршрут().gates.map { it.first }.lastOrNull { it in минН && it in минВ }
+
+        val минБ = вБ.path("gates").associate { it.path("gate").asText() to it.path("minutes").asDouble() }
+        val минП = вП.path("gates").associate { it.path("gate").asText() to it.path("minutes").asDouble() }
+        val строки = у.putArray("gates")
+        маршрут().gates.forEach { (ключ, имя) ->
+            val н = минБ[ключ]
+            val в = минП[ключ]
+            if (н == null && в == null) return@forEach
+            строки.addObject().put("gate", ключ).put("title", имя)
+                .put("base", н?.let { время(it) } ?: "не пройдена").put("tried", в?.let { время(it) } ?: "не пройдена")
+                .put("words", if (н != null && в != null) разница(н, в, имяП) else "сравнить нельзя: точку прошёл один прогон")
+        }
+        у.putArray("measures").also { м ->
+            val мерыП = вП.path("measures").associateBy { it.path("key").asText() }
+            вБ.path("measures").forEach { мБ ->
+                val мП = мерыП[мБ.path("key").asText()] ?: return@forEach
+                м.addObject().put("key", мБ.path("key").asText()).put("label", мБ.path("label").asText()).put("target", мБ.path("target").asText())
+                    .put("base", мБ.path("words").asText()).put("tried", мП.path("words").asText())
+                    .also { х -> if (мП.path("ok").isBoolean) х.put("tried_ok", мП.path("ok").asBoolean()) else х.putNull("tried_ok") }
+            }
+        }
+        val общая = маршрут().gates.map { it.first }.lastOrNull { it in минБ && it in минП }
         у.put(
             "headline",
             общая?.let { к ->
                 val имя = маршрут().gates.first { it.first == к }.second
-                "до $имя: с ведением ${время(минВ[к]!!)}, нынешним путём ${время(минН[к]!!)} — ${разница(минН[к]!!, минВ[к]!!)}"
+                "до $имя: $имяП ${время(минП[к]!!)}, $имяБ ${время(минБ[к]!!)} — ${разница(минБ[к]!!, минП[к]!!, имяП)}"
             } ?: "общей пройденной точки нет: сравнивать время рано",
         )
         общая?.let { к ->
-            val н = минН[к]!!
-            if (н > 0) у.put("speedup_percent", ((н - минВ[к]!!) / н * 100).roundToInt()) else у.putNull("speedup_percent")
+            val н = минБ[к]!!
+            if (н > 0) у.put("speedup_percent", ((н - минП[к]!!) / н * 100).roundToInt()) else у.putNull("speedup_percent")
         } ?: у.putNull("speedup_percent")
         return у
     }
 
+    /**
+     * Род миссии обоих проектов: один класс библиотеки или профили проектов с
+     * одним именем. Иначе время сравнивает разные миссии — слова
+     * предупреждения; null — род один.
+     */
+    private fun родМиссии(а: String, б: String): String? {
+        val ка = store.projectMissionClass(а)
+        val кб = store.projectMissionClass(б)
+        fun имя(к: Entity?) = к?.let { "${it.code} «${it.doc.path("name").asText("")}»" } ?: "без класса миссии"
+        if (ка?.code == кб?.code) return null
+        if (ка != null && кб != null && ка.area is Area.Project && кб.area is Area.Project &&
+            ка.doc.path("name").asText("").trim().lowercase() == кб.doc.path("name").asText("").trim().lowercase()
+        ) return null
+        return "роды миссии разные: $а — ${имя(ка)}, $б — ${имя(кб)}"
+    }
+
     companion object {
-        val ПУТИ = setOf("current", "guided")
+        /** Пути по порядку: база сравнения — более ранний. */
+        val ПУТИ = listOf("current", "guided", "guide")
+        val ИМЕНА = mapOf("current" to "нынешним путём", "guided" to "с ведением", "guide" to "с ведущим")
+        /** Виды вызова ведущего в журнале ИИ: разговор и сборка профиля. */
+        val ВИДЫ_ВЕДУЩЕГО = listOf("guide_turn", "guide_profile")
         val ОТМЕТКИ = listOf("question", "exit", "help", "silent", "note")
         const val ПОСЛЕДНЯЯ = "KDP-B"
         /** Лимит цели «ведение до KDP-B»: 50 $ на проект. */
@@ -356,13 +494,13 @@ class TrialRoutes(
 
         fun деньги(x: Double): String = BudgetRoutes.деньги(x)
 
-        /** Нынешний путь против ведения: на сколько процентов быстрее или медленнее. */
-        fun разница(нынешний: Double, сВедением: Double): String {
-            if (нынешний <= 0.0) return "нынешний путь не занял времени: сравнить нельзя"
-            val п = ((нынешний - сВедением) / нынешний * 100).roundToInt()
+        /** База против пробы: на сколько процентов проба быстрее или медленнее. */
+        fun разница(база: Double, проба: Double, как: String = "с ведением"): String {
+            if (база <= 0.0) return "базовый прогон не занял времени: сравнить нельзя"
+            val п = ((база - проба) / база * 100).roundToInt()
             return when {
-                п > 0 -> "с ведением быстрее на $п %"
-                п < 0 -> "с ведением медленнее на ${-п} %"
+                п > 0 -> "$как быстрее на $п %"
+                п < 0 -> "$как медленнее на ${-п} %"
                 else -> "одинаково"
             }
         }

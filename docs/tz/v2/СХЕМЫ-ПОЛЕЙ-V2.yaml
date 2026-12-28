@@ -4536,9 +4536,9 @@ kinds:
   status_model: null
   fields:
   - name: path
-    type: enum[current,guided]
+    type: enum[current,guided,guide]
     required: true
-    note: 'current — нынешним путём (режим эксперта, без ведения); guided — с ведением (мостик, следующий шаг, проверка, диспут)'
+    note: 'current — нынешним путём (режим эксперта, без ведения); guided — с ведением (мостик, следующий шаг, проверка, диспут); guide — с ведущим (разговор по методике, КОНЦЕПЦИЯ-ВЕДУЩИЙ-И-ПРОФИЛИ-МИССИЙ, этап Э5)'
     label: Путь
   - name: mission
     type: str
@@ -4581,9 +4581,9 @@ kinds:
     note: 'question — «что делать дальше»; exit — выход из интерфейса; help — обращение к разработчику; silent — система не назвала причину отказа'
     label: Отметки
   - name: result
-    type: '{active_minutes*:num,gates:[{gate*:str,title:str,at*:ts,minutes*:num}],unchecked_scenes:[str],cost_usd:num,unpriced:int,sources:{document:int,expert:int,expert_pending:int,assumption:int,none:int}}'
+    type: '{active_minutes*:num,gates:[{gate*:str,title:str,at*:ts,minutes*:num}],unchecked_scenes:[str],cost_usd:num,unpriced:int,sources:{document:int,expert:int,expert_pending:int,assumption:int,none:int},guide:{turns:int,pm_turns:int,proposals:{accepted:int,rejected:int,pending:int},refused:int,cost_usd:num},expertise:{requests:int,decided:int,applied:int},profile:{code:str,name:str,from_project:bool,minutes:num}}'
     required: false
-    note: 'снимок мер на конце прогона: позднейшие правки проекта его не меняют'
+    note: 'снимок мер на конце прогона: позднейшие правки проекта его не меняют; guide, expertise, profile — меры ведущего (Э5)'
     label: Итог
   export: —
   engine: новый
@@ -5097,6 +5097,7 @@ enum_labels:
   trial.path:
     current: нынешний путь
     guided: с ведением
+    guide: с ведущим
   trial.stage:
     running: идёт
     paused: перерыв

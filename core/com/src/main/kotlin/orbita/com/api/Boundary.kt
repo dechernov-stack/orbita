@@ -537,6 +537,7 @@ class Boundary(private val registry: SchemaRegistry, private val conn: Connectio
                 },
                 расход = { p -> бюджетВызовов.state(p).let { it.spentUsd to it.unpriced } },
                 источники = { p -> источники.counts(p) },
+                поВидам = { p -> бюджетВызовов.state(p).byKind },
             ),
             // База знаний (шип 4 §2): индекс ядра + эмбеддинги провайдера, если он задан окружением.
             searchRoutes = orbita.api.internal.SearchRoutes(индексЗнаний, mapper),
