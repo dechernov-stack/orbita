@@ -19,6 +19,7 @@
 // Ожидания сцен и линзы — данные `quality.json`.
 package orbita.ai.internal
 
+import orbita.kernel.api.сокращённо
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import orbita.ai.api.AiService
@@ -160,7 +161,7 @@ class SceneQuality(
     }
 
     private fun имя(с: Entity): String =
-        с.doc.path("name").asText("").ifBlank { с.doc.path("statement").asText("").take(60) }.ifBlank { с.code }
+        с.doc.path("name").asText("").ifBlank { с.doc.path("statement").asText("").сокращённо() }.ifBlank { с.code }
 
     private fun имена(список: List<Entity>): String =
         список.take(5).joinToString(", ") { "«${имя(it)}»" } + if (список.size > 5) " и ещё ${список.size - 5}" else ""

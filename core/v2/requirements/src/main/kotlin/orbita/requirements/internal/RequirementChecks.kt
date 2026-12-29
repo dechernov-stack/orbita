@@ -5,6 +5,7 @@
 // спрашивает это правило, а не хранит его копию.
 package orbita.requirements.internal
 
+import orbita.kernel.api.сокращённо
 import orbita.kernel.api.Area
 import orbita.kernel.api.Entity
 import orbita.kernel.api.EntityStore
@@ -38,7 +39,7 @@ class RequirementChecks(
                 if (без.isEmpty()) CheckResult.ok
                 else CheckResult.no(
                     "целей без требования: ${без.size} — " +
-                        без.take(3).joinToString("; ") { it.doc.path("statement").asText(it.code).take(60) },
+                        без.take(3).joinToString("; ") { it.doc.path("statement").asText(it.code).сокращённо() },
                 )
             }
 

@@ -6,6 +6,7 @@
 // на вопрос.
 package orbita.models.internal
 
+import orbita.kernel.api.сокращённо
 import orbita.kernel.api.Area
 import orbita.kernel.api.Entity
 import orbita.kernel.api.EntityStore
@@ -104,7 +105,7 @@ class EntityImpact(
         kind = сущность.kind,
         title = сущность.doc.path("title").asText("").ifBlank {
             сущность.doc.path("name").asText("").ifBlank {
-                сущность.doc.path("statement").asText("").take(60).ifBlank { сущность.code }
+                сущность.doc.path("statement").asText("").сокращённо().ifBlank { сущность.code }
             }
         },
         depth = глубина,
