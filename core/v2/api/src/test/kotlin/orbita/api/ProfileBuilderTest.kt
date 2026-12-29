@@ -1,4 +1,4 @@
-// Ведущий собирает профиль новой миссии (КОНЦЕПЦИЯ §3.4, этап Э4).
+// Ведущий собирает профиль новой миссии (КОНЦЕПЦИЯ §3.4, этапы Э4, Э4б, Э4в).
 //
 // Приёмка концепции: миссия, которой в библиотеке нет, — виртуальный полигон
 // лунохода — получает профиль из разговора с ведущим, и проект сразу живёт
@@ -9,6 +9,8 @@
 //
 // Каркасы стыков и архитектуры — свои, держатся за каркас состава; чужие
 // (орбитальные) каркасы библиотеки проекту с профилем не подсказываются.
+// Набор моделей — свой (Э4в): обязательные модели профиль называет условию A6,
+// «расчёт есть» от ведущего не принимается, модель потока ждёт каркас стыков.
 package orbita.api
 
 import com.fasterxml.jackson.databind.JsonNode
@@ -123,6 +125,13 @@ class ProfileBuilderTest {
           {"code":"F-RIG","name":"замкнуть контур с железом","allocated_to":["HIL","CHASSIS"]}],
         "exchanges":[{"code":"X-1","name":"силы в пятне контакта","src":"F-SOIL","dst":"F-MOVE","interface":"IF-TC"}],
         "chains":[{"code":"CH-1","name":"заезд по реголиту","steps":["F-MOVE","F-SOIL","F-MOVE","F-RIG"],"capability":"C-01"}]},
+      "models":[
+        {"code":"M-SOIL","name":"терамеханика колеса","question":"проходит ли шасси по рыхлому реголиту с запасом тяги","inputs":["нагрузка на колесо","параметры грунта"],
+         "outputs":["тяга","буксование","колея"],"gate":"MCR","tool_status":"build","mandatory":true},
+        {"code":"M-LOOP","name":"задержка контура HIL","question":"успевает ли стенд замкнуть контур в реальном времени","inputs":["шаг расчёта"],"outputs":["задержка"],
+         "gate":"SRR","tool_status":"proxy","interface_bound":true},
+        {"code":"M-MAGIC","name":"готовый расчёт","question":"всё ли хорошо","inputs":["всё"],"outputs":["да"],"gate":"MCR","tool_status":"calc"},
+        {"code":"M-VOID","name":"модель без ответа","question":"что-то","inputs":["что-то"],"outputs":[],"gate":"MCR"}],
       "assumptions":"площадь полигона — по аналогу стендов планетоходов"}"""
 
     @Test
@@ -133,7 +142,7 @@ class ProfileBuilderTest {
         val ч = ок(м, "POST", "/v2/guide/sessions/$код/profile")
         val части = ч.path("profile_draft").path("parts")
         assertEquals(
-            listOf("context", "trade_space", "analyses", "budgets", "expertise", "references", "composition", "work", "interfaces", "architecture"),
+            listOf("context", "trade_space", "analyses", "budgets", "expertise", "references", "composition", "work", "interfaces", "architecture", "models"),
             части.map { it.path("part").asText() },
         )
         assertEquals("участников 1, способностей 1, функций 3, обменов 1, цепочек 1", части.first { it.path("part").asText() == "architecture" }.path("words").asText())
@@ -142,6 +151,12 @@ class ProfileBuilderTest {
         assertTrue("анализ «анализ не к точке»: точка «XYZ» не из шаблонов фаз" in отбито, отбито)
         assertTrue("роль «астролог»: шкалы не из классов вопроса: horoscope" in отбито, отбито)
         assertTrue("аналог «выдуманный ровер»: без источника" in отбито, отбито)
+        assertTrue("модель «готовый расчёт»: модель M-MAGIC: «расчёт есть» говорит стенд, а не ведущий" in отбито, отбито)
+        assertTrue("модель «модель без ответа»: модель M-VOID без выходов: ответа не будет" in отбито, отбито)
+        assertEquals(
+            "2 моделей: терамеханика колеса к MCR, задержка контура HIL к SRR; обязательных 1",
+            части.first { it.path("part").asText() == "models" }.path("words").asText(),
+        )
         assertEquals(3, части.first { it.path("part").asText() == "trade_space" }.path("value").size(), "три оси прошли")
 
         val принято = ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":${части.map { "\"${it.path("key").asText()}\"" }}}""")
@@ -176,7 +191,7 @@ class ProfileBuilderTest {
         val парность = orbita.programmatics.api.ProgrammaticsFactory.gateChecks(store, программатика).of(проект, "wbs_paired")!!
         assertTrue(парность.passed, "условие сцены 12 закрыто на каркасе миссии: ${парность.why}")
         assertEquals(
-            listOf("PBS-PF-PJ-ROVER", "WBS-PF-PJ-ROVER", "IFT-PF-PJ-ROVER", "ARC-PF-PJ-ROVER"),
+            listOf("PBS-PF-PJ-ROVER", "WBS-PF-PJ-ROVER", "IFT-PF-PJ-ROVER", "ARC-PF-PJ-ROVER", "MDL-PF-PJ-ROVER"),
             класс.doc.path("recommended_shelves").map { it.asText() }, "профиль называет свои каркасы",
         )
         // Стыки и архитектура — свои: орбитальные IFT-9002 и ARC-9002 полигону не подсказываются.
@@ -186,11 +201,23 @@ class ProfileBuilderTest {
         assertEquals(listOf("HIL", "CHASSIS"), арх.doc.path("functions").first { it.path("code").asText() == "F-RIG" }.path("allocated_to").map { it.asText() })
         assertEquals("TERRAIN", арх.doc.path("functions").first().path("allocated_to").asText(), "один носитель — кодом, как у поставки")
 
+        // Набор моделей — свой: проект берёт его тем же кодом, что орбитальный набор.
+        assertEquals(listOf("MDL-PF-PJ-ROVER"), store.projectShelves(проект, "model_template").map { it.code })
+        assertEquals(
+            listOf("M-SOIL" to "MCR"),
+            класс.doc.path("mandatory_models").map { it.path("model_code").asText() to it.path("gate").asText() },
+            "обязательные модели — условию A6",
+        )
+        val модели = orbita.models.api.ModelsFactory.models(store, mapper).take(проект, "chernov")
+        assertEquals(listOf("M-LOOP", "M-SOIL"), модели.map { it.code })
+        assertEquals("MCR", модели.first { it.code == "M-SOIL" }.requiredTo)
+        assertTrue(модели.first { it.code == "M-LOOP" }.gaps.any { "не привязана к стыку" in it }, "модель потока ждёт стык")
+
         val выгрузка = ок(м, "GET", "/v2/guide/profile/export")
         assertEquals("mission_class", выгрузка.path("shelf").path("kind").asText())
         assertTrue(выгрузка.path("shelf").path("origin").isMissingNode, "в поставку — без пометы проекта")
         assertEquals(
-            listOf("architecture_template", "interface_template", "pbs_template", "wbs_template"),
+            listOf("architecture_template", "interface_template", "model_template", "pbs_template", "wbs_template"),
             выгрузка.path("frames").map { it.path("kind").asText() }, "каркасы едут вместе с классом",
         )
         assertEquals(3, выгрузка.path("frames").first { it.path("kind").asText() == "interface_template" }.path("interfaces").size())
@@ -211,6 +238,8 @@ class ProfileBuilderTest {
         // Профиль принят без каркасов: каркас библиотеки чужой миссии ему не подсказывается.
         assertEquals(emptyList(), store.projectShelves(проект, "interface_template").map { it.code })
         assertEquals(emptyList(), store.projectShelves(проект, "architecture_template").map { it.code })
+        val безНабора = assertFailsWith<IllegalStateException> { orbita.models.api.ModelsFactory.models(store, mapper).take(проект, "chernov") }
+        assertTrue("у профиля проекта нет набора моделей" in безНабора.message.orEmpty(), безНабора.message)
 
         val без = маршруты(сМоделью = false)
         assertFailsWith<IllegalStateException>("профиль новой миссии без модели не собрать") { ок(без, "POST", "/v2/guide/sessions/$код/profile") }
@@ -223,11 +252,13 @@ class ProfileBuilderTest {
         ответ = """{"name":"полигон","context":"полигон лунохода","trade_space":[],
           "composition":[{"code":"POLY","name":"полигон","level":0,"kind":"system"},{"code":"TERRAIN","parent":"POLY","name":"грунт","level":1,"kind":"segment"}],
           "interfaces":[{"code":"IF-X","name":"к роверу","type":"mech","a":"TERRAIN","b":"ROVER"}],
-          "architecture":{"functions":[{"code":"F-1","name":"грунт","allocated_to":"TERRAIN"},{"code":"F-2","name":"привод","allocated_to":"MOTOR"}]}}"""
+          "architecture":{"functions":[{"code":"F-1","name":"грунт","allocated_to":"TERRAIN"},{"code":"F-2","name":"привод","allocated_to":"MOTOR"}]},
+          "models":[{"code":"M-1","name":"поток","question":"q","inputs":["a"],"outputs":["b"],"gate":"MCR","interface_bound":true}]}"""
         val ч = ок(м, "POST", "/v2/guide/sessions/$код/profile")
         val отбито = ч.path("refused").joinToString(" | ") { it.asText() }
         assertTrue("каркас стыков: стык IF-X: сторона ROVER не из каркаса состава (внешний стык помечается external)" in отбито, отбито)
         assertTrue("каркас архитектуры: функция F-2 распределена на узлы вне каркаса состава: MOTOR" in отбито, отбито)
+        assertTrue("модель «поток»: модель M-1 — модель потока, а каркаса стыков нет" in отбито, отбито)
 
         // Ответ модели журнал кэширует по промпту: новая нужда проекта — новый промпт.
         store.create("ND-0002", "need", Area.Project(проект), "3", mapper.createObjectNode().put("statement", "проверить нагрузку на грунт"), п)
@@ -235,9 +266,13 @@ class ProfileBuilderTest {
           "composition":[{"code":"POLY","name":"полигон","level":0,"kind":"system"},{"code":"TERRAIN","parent":"POLY","name":"грунт","level":1,"kind":"segment"}],
           "interfaces":[{"code":"IF-X","name":"к роверу","type":"mech","a":"TERRAIN","b":"ROVER","external":true}],
           "architecture":{"functions":[{"code":"F-1","name":"грунт","allocated_to":"TERRAIN"},{"code":"F-2","name":"отклик","allocated_to":"POLY"}],
-            "exchanges":[{"code":"X-1","name":"нагрузка","src":"F-1","dst":"F-2","interface":"IF-NONE"}]}}"""
+            "exchanges":[{"code":"X-1","name":"нагрузка","src":"F-1","dst":"F-2","interface":"IF-NONE"}]},
+          "models":[{"code":"M-1","name":"поток","question":"q","inputs":["a"],"outputs":["b"],"gate":"XYZ"},
+            {"code":"M-2","name":"нагрузка по стыку","question":"q","inputs":["a"],"outputs":["b"],"gate":"MCR","interface_bound":true,"mandatory":true}]}"""
         val ч2 = ок(м, "POST", "/v2/guide/sessions/$код/profile")
-        assertTrue("каркас архитектуры: обмен X-1: стык «IF-NONE» не из каркаса стыков" in ч2.path("refused").joinToString(" | ") { it.asText() })
+        val отбито2 = ч2.path("refused").joinToString(" | ") { it.asText() }
+        assertTrue("каркас архитектуры: обмен X-1: стык «IF-NONE» не из каркаса стыков" in отбито2, отбито2)
+        assertTrue("модель «поток»: модель M-1: точка «XYZ» не из шаблонов фаз" in отбито2, отбито2)
         val части = ч2.path("profile_draft").path("parts").associate { it.path("part").asText() to it.path("key").asText() }
         val отказ = assertFailsWith<IllegalStateException> {
             ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("interfaces")}"]}""")
@@ -245,5 +280,26 @@ class ProfileBuilderTest {
         assertTrue("стыки держатся за узлы каркаса состава" in отказ.message.orEmpty(), отказ.message)
         ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("composition")}","${части.getValue("interfaces")}"]}""")
         assertEquals(listOf("IFT-PF-PJ-ROVER"), store.projectShelves(проект, "interface_template").map { it.code })
+        // Модель потока — после каркаса стыков: он принят, набор проходит.
+        ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("models")}"]}""")
+        assertEquals(listOf("M-2"), store.projectShelves(проект, "model_template").single().doc.path("models").map { it.path("code").asText() })
+    }
+
+    @Test
+    fun `модель потока без принятого каркаса стыков не принимается`() {
+        val м = маршруты()
+        val код = ок(м, "POST", "/v2/guide/sessions", "{}").path("code").asText()
+        ответ = """{"name":"полигон","context":"полигон лунохода — набор моделей","trade_space":[],
+          "composition":[{"code":"POLY","name":"полигон","level":0,"kind":"system"},{"code":"TERRAIN","parent":"POLY","name":"грунт","level":1,"kind":"segment"},
+            {"code":"CHASSIS","parent":"POLY","name":"шасси","level":1,"kind":"segment"}],
+          "interfaces":[{"code":"IF-TC","name":"контакт","type":"mech","a":"CHASSIS","b":"TERRAIN"}],
+          "models":[{"code":"M-1","name":"сила в пятне","question":"q","inputs":["a"],"outputs":["b"],"gate":"MCR","interface_bound":true}]}"""
+        val части = ок(м, "POST", "/v2/guide/sessions/$код/profile").path("profile_draft").path("parts").associate { it.path("part").asText() to it.path("key").asText() }
+        val отказ = assertFailsWith<IllegalStateException> {
+            ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("models")}"]}""")
+        }
+        assertTrue("модель потока привязывается к стыку каркаса" in отказ.message.orEmpty(), отказ.message)
+        ок(м, "POST", "/v2/guide/sessions/$код/profile/accept", """{"keys":["${части.getValue("composition")}","${части.getValue("interfaces")}","${части.getValue("models")}"]}""")
+        assertEquals(listOf("MDL-PF-PJ-ROVER"), store.projectShelves(проект, "model_template").map { it.code })
     }
 }
