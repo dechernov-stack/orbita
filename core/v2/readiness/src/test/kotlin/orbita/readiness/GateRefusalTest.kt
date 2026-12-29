@@ -206,6 +206,25 @@ class GateRefusalTest {
     }
 
     @Test
+    fun `типовые ограничения класса черновиком сцену 5 не закрывают — только принятые или свои`() {
+        проект()
+        val полка = Provenance(Channel.SHELF, "полка класса миссии MC-EO (chernov)")
+        val типовое = store.create("EO-C-01", "constraint", область, "5", mapper.createObjectNode().put("statement", "масса КА не более 150 кг"), полка)
+        store.create("EO-C-02", "constraint", область, "5", mapper.createObjectNode().put("statement", "орбита ССО"), полка)
+        val причина = причина("constraints_min:1")
+        assertTrue("типовые класса не просмотрены (2)" in причина, причина)
+
+        // РП принял типовое: канал остаётся «полка», статус — принято.
+        store.update(типовое.id, типовое.doc, Provenance(Channel.SHELF, "chernov"), "accepted")
+        assertNull(оценщик.why(проект, "constraints_min:1"), "принятое типовое закрывает сцену 5")
+        assertNotNull(оценщик.why(проект, "constraints_min:2"), "непринятое типовое не считается")
+
+        // Своё ограничение или правленое типовое — тоже рамка проекта.
+        store.create("Р-1", "constraint", область, "5", mapper.createObjectNode().put("statement", "запуск попутным"), провенанс)
+        assertNull(оценщик.why(проект, "constraints_min:2"))
+    }
+
+    @Test
     fun `плана работ нет — отказ`() {
         проект()
         assertNotNull(оценщик.why(проект, "phase_plan_started"))
