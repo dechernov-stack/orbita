@@ -15,6 +15,11 @@
 // состава, функции распределены на его узлы, обмены идут по стыкам каркаса:
 // машина отбивает ссылки мимо каркасов.
 //
+// Набор моделей (Э4в) — модели этой миссии: инженерный вопрос, входы, выходы,
+// точка, к которой нужен ответ. Обязательные модели профиль называет в
+// `mandatory_models` — их требует условие A6. Расчёта у новой миссии на стенде
+// нет: модель строится или считается заменителем, «расчёт есть» машина отбивает.
+//
 // В библиотеку профиль проекта попадает только поставкой по решению
 // владельца (правило ТЗ §6.3): выгрузка отдаёт его в формате полки.
 package orbita.api.internal
@@ -103,6 +108,22 @@ class ProfileBuilder(
                     "обменов ${а.path("exchanges").size()}, цепочек ${а.path("chains").size()}",
             )
         }
+        // Набор моделей: каждая модель — отдельно, как анализы; модель потока ждёт каркас стыков.
+        val модели = mapper.createArrayNode()
+        val кодыМоделей = mutableSetOf<String>()
+        у.path("models").forEach { м ->
+            try { модели.add(модель(м, точки, кодыСтыков.isNotEmpty(), кодыМоделей)) } catch (e: Отбито) {
+                отбито += "модель «${м.path("name").asText("").ifBlank { м.path("code").asText("?") }}»: ${e.message}"
+            }
+        }
+        if (модели.size() > 0) {
+            val обязательные = модели.filter { it.path("mandatory").asBoolean(false) }
+            часть(
+                "models", модели,
+                "${модели.size()} моделей: " + модели.take(6).joinToString(", ") { "${it.path("name").asText()} к ${it.path("gate").asText()}" } +
+                    (if (модели.size() > 6) "…" else "") + "; обязательных ${обязательные.size}",
+            )
+        }
 
         val д = запись.doc.deepCopy<ObjectNode>()
         val черновик = д.putObject("profile_draft").put("name", у.path("name").asText("").ifBlank { "профиль проекта $project" })
@@ -160,6 +181,22 @@ class ProfileBuilder(
                     check(принята("composition")) { "функции распределены на узлы каркаса состава: примите его вместе с архитектурой или раньше" }
                     check(ч.path("value").path("exchanges").isEmpty || принята("interfaces")) { "обмены идут по стыкам каркаса: примите каркас стыков вместе с архитектурой или раньше" }
                     каркас(project, "architecture_template", "ARC-PF-$project", ч.path("value").deepCopy(), профиль, author)
+                }
+                "models" -> {
+                    check(ч.path("value").none { it.path("interface_bound").asBoolean(false) } || принята("interfaces")) {
+                        "модель потока привязывается к стыку каркаса: примите каркас стыков вместе с моделями или раньше"
+                    }
+                    val набор = mapper.createArrayNode()
+                    val обязательные = mapper.createArrayNode()
+                    ч.path("value").forEach { м ->
+                        набор.add(м.deepCopy<ObjectNode>().apply { remove("mandatory") })
+                        if (м.path("mandatory").asBoolean(false)) {
+                            обязательные.addObject().put("model_code", м.path("code").asText()).put("gate", м.path("gate").asText())
+                        }
+                    }
+                    каркас(project, "model_template", "MDL-PF-$project", mapper.createObjectNode().set("models", набор), профиль, author)
+                    // Обязательные модели рода миссии — то, что требует условие A6 к точке.
+                    профиль.set<JsonNode>("mandatory_models", обязательные)
                 }
                 else -> профиль.set<JsonNode>(вид, ч.path("value"))
             }
@@ -366,6 +403,37 @@ class ProfileBuilder(
         return у
     }
 
+    private val ВИДЫ_РАСЧЁТА = setOf("proxy", "build")
+
+    /**
+     * Модель набора: ответ на инженерный вопрос к точке фазы. Входы и выходы —
+     * словами (параметры узлов привязываются в проекте). Модель потока
+     * (`interface_bound`) идёт по стыку — без каркаса стыков её не к чему привязать.
+     */
+    private fun модель(м: JsonNode, точки: Set<String>, естьСтыки: Boolean, коды: MutableSet<String>): ObjectNode {
+        val код = м.path("code").asText("").trim()
+        if (код.isBlank() || код in коды) throw Отбито("код модели пуст или повторён: «$код»")
+        val имя = м.path("name").asText("").trim().ifBlank { throw Отбито("модель $код без имени") }
+        val вопрос = м.path("question").asText("").trim().ifBlank { throw Отбито("модель $код без вопроса: модель — ответ на инженерный вопрос, а не файл") }
+        fun перечень(поле: String) = м.path(поле).let { if (it.isArray) it.mapNotNull { в -> в.asText("").trim().ifBlank { null } } else listOfNotNull(it.asText("").trim().ifBlank { null }) }
+        val входы = перечень("inputs")
+        val выходы = перечень("outputs")
+        if (входы.isEmpty()) throw Отбито("модель $код без входов: считать не из чего")
+        if (выходы.isEmpty()) throw Отбито("модель $код без выходов: ответа не будет")
+        val точка = м.path("gate").asText("").trim()
+        if (точка !in точки) throw Отбито("модель $код: точка «$точка» не из шаблонов фаз: ${точки.joinToString(" · ")}")
+        val расчёт = м.path("tool_status").asText("").trim().ifBlank { "build" }
+        if (расчёт == "calc") throw Отбито("модель $код: «расчёт есть» говорит стенд, а не ведущий — у новой миссии модель строится (build) или заменитель (proxy)")
+        if (расчёт !in ВИДЫ_РАСЧЁТА) throw Отбито("модель $код: tool_status «$расчёт» — build или proxy")
+        val потока = м.path("interface_bound").asBoolean(false)
+        if (потока && !естьСтыки) throw Отбито("модель $код — модель потока, а каркаса стыков нет: привязать её не к чему")
+        коды += код
+        return mapper.createObjectNode().put("code", код).put("name", имя).put("question", вопрос)
+            .also { у -> у.putArray("inputs").also { а -> входы.forEach { а.add(it) } }; у.putArray("outputs").also { а -> выходы.forEach { а.add(it) } } }
+            .put("gate", точка).put("tool_status", расчёт).put("interface_bound", потока)
+            .put("mandatory", м.path("mandatory").asBoolean(false))
+    }
+
     private val ключ = Regex("^[a-z][a-z0-9_]*$")
 
     private fun ось(о: JsonNode, единицы: Set<String>): ObjectNode {
@@ -445,7 +513,8 @@ class ProfileBuilder(
         appendLine("Каркас работ (work) — пакеты WBS: код, имя, родитель, pbs_refs — коды узлов состава, которые пакет делает; сквозной пакет (управление, СИ) — без pbs_refs.")
         appendLine("Каркас стыков (interfaces) — рёбра между узлами состава: a и b — коды узлов; тип ${ТИПЫ_СТЫКА.joinToString("·")}; стык наружу (к пользователю, внешней системе) — external: true, тогда одна сторона может быть вне состава.")
         appendLine("Каркас архитектуры (architecture) по Arcadia: actors [{code,name,stakeholder_role}], capabilities [{code,name,traced_to}], functions [{code,name,allocated_to — код узла состава,layer SA}], exchanges [{code,name,src,dst — коды функций,interface — код стыка}], chains [{code,name,steps — коды функций по порядку,capability}].")
-        appendLine("Ответь JSON: name, match, context, trade_space [{axis,name,unit,values}], analyses [{key,name,gate,note}], budgets [{kind,gate,name,keys,unit}] (свой вид — с keys: ключами параметров узлов), expertise [{role,title,focus,scales}], references [{name,year,facts,source}], composition [{code,parent,name,level,kind}], work [{code,parent,name,pbs_refs,cross_cutting}], interfaces [{code,name,type,a,b,direction,external}], architecture {actors,capabilities,functions,exchanges,chains}, assumptions.")
+        appendLine("Набор моделей (models) — модели этой миссии: каждая отвечает на инженерный вопрос к точке фазы. [{code,name,question,inputs — что нужно словами,outputs — что даёт словами,gate,tool_status — build (строится) или proxy (заменитель),interface_bound — модель потока по стыку,mandatory — без её ответа точку не пройти}]. Обязательными называй только те, без которых решение в точке не принять.")
+        appendLine("Ответь JSON: name, match, context, trade_space [{axis,name,unit,values}], analyses [{key,name,gate,note}], budgets [{kind,gate,name,keys,unit}] (свой вид — с keys: ключами параметров узлов), expertise [{role,title,focus,scales}], references [{name,year,facts,source}], composition [{code,parent,name,level,kind}], work [{code,parent,name,pbs_refs,cross_cutting}], interfaces [{code,name,type,a,b,direction,external}], architecture {actors,capabilities,functions,exchanges,chains}, models [{code,name,question,inputs,outputs,gate,tool_status,interface_bound,mandatory}], assumptions.")
     }
 
     private fun схема(): JsonNode = mapper.readTree(
@@ -454,7 +523,7 @@ class ProfileBuilder(
             "budgets":{"type":"array","items":{"type":"object"}},"expertise":{"type":"array","items":{"type":"object"}},
             "references":{"type":"array","items":{"type":"object"}},"composition":{"type":"array","items":{"type":"object"}},
             "work":{"type":"array","items":{"type":"object"}},"interfaces":{"type":"array","items":{"type":"object"}},
-            "architecture":{"type":"object"},"assumptions":{"type":"string"}},"required":["name","context","trade_space"]}""",
+            "architecture":{"type":"object"},"models":{"type":"array","items":{"type":"object"}},"assumptions":{"type":"string"}},"required":["name","context","trade_space"]}""",
     )
 
     private fun точкиШаблонов(): Set<String> =

@@ -4763,7 +4763,7 @@ kinds:
     note: 'что машина отбила у модели поимённо: вид без формы, ссылка вне проекта, число без допущений'
     label: Отбито
   - name: profile_draft
-    type: '{name:str,match:str,note:text,parts:[{key*:str,part*:enum[context,trade_space,analyses,budgets,expertise,references,composition,work,interfaces,architecture],value*:any,words:text,assumptions:text,state*:enum[pending,accepted,rejected]}]}'
+    type: '{name:str,match:str,note:text,parts:[{key*:str,part*:enum[context,trade_space,analyses,budgets,expertise,references,composition,work,interfaces,architecture,models],value*:any,words:text,assumptions:text,state*:enum[pending,accepted,rejected]}]}'
     required: false
     note: 'черновик профиля новой миссии (§3.4, этап Э4): части принимаются галками и становятся профилем проекта'
     label: Черновик профиля
@@ -5147,6 +5147,7 @@ enum_labels:
     work: каркас работ
     interfaces: каркас стыков
     architecture: каркас архитектуры
+    models: набор моделей
   guide_session.profile_draft.parts.state:
     pending: ждёт решения
     accepted: принято

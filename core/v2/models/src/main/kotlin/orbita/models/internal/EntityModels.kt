@@ -4,6 +4,7 @@ package orbita.models.internal
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import orbita.kernel.api.Area
+import orbita.kernel.api.projectMissionClass
 import orbita.kernel.api.projectShelves
 import orbita.kernel.api.Channel
 import orbita.kernel.api.Entity
@@ -29,8 +30,14 @@ class EntityModels(
 
     override fun take(project: String, author: String): List<ModelView> {
         val область = Area.Project(project)
+        // Профиль проекта (Э4) не берёт чужой набор библиотеки: свой набор
+        // собирает ведущий частью «набор моделей».
         val шаблон = полка(project) ?: error(
-            "полки моделей нет: python3 tools/v2/gen_models_shelf.py и загрузчик полок",
+            if (store.projectMissionClass(project)?.area == область) {
+                "у профиля проекта нет набора моделей: попросите ведущего собрать его частью «набор моделей» и примите её"
+            } else {
+                "полки моделей нет: python3 tools/v2/gen_models_shelf.py и загрузчик полок"
+            },
         )
         шаблон.doc.path("models").forEach { модель ->
             val код = модель.path("code").asText()
