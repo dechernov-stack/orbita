@@ -2219,6 +2219,12 @@ export const api = {
    * Общее заведение записи по истине (27.09): «+ завести» карточки объекта —
    * функция, обмен, элемент обмена, КЕ, логический компонент. Ссылки — кодами.
    */
+  /** Н3: принять типовые ограничения класса — запись остаётся типовой, статус «принято». */
+  acceptConstraints: (project: string, codes: string[], author: string) =>
+    вызов<{ accepted: number; already: number }>(
+      `/constraints/accept?project=${encodeURIComponent(project)}`,
+      { method: 'POST', body: JSON.stringify({ codes, author }) }),
+
   createEntity: (project: string, kind: string, fields: Record<string, unknown>, author = 'инженер') =>
     вызов<{ code: string; id: string; kind: string; version: number }>(
       `/entities?project=${encodeURIComponent(project)}`,

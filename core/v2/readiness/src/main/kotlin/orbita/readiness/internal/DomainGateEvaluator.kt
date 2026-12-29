@@ -6,6 +6,7 @@
 // нужды»), а не в голое «нельзя».
 package orbita.readiness.internal
 
+import orbita.kernel.api.сокращённо
 import orbita.kernel.api.Area
 import orbita.kernel.api.Entity
 import orbita.kernel.api.EntityStore
@@ -49,6 +50,10 @@ class DomainGateEvaluator(
         return "; сверх того ждут иного покрытия (сцену не держат): " +
             прочие.entries.sortedBy { it.key }.joinToString(", ") { (вид, n) -> "$вид $n" }
     }
+
+    /** Типовое ограничение с полки класса, которого РП не правил и не принял. */
+    private fun типовоеНетронутое(о: Entity): Boolean =
+        о.provenance.channel == orbita.kernel.api.Channel.SHELF && о.status != "accepted"
 
     private fun живые(область: Area, вид: String): List<Entity> =
         store.list(область, вид).filter { it.status != "cancelled" }
@@ -117,17 +122,25 @@ class DomainGateEvaluator(
                 val без = непокрытые.filter { видПокрытия(it) == СЕРВИС }
                 if (без.isEmpty()) null
                 else "нужд без цели: ${без.size} — " +
-                    без.take(3).joinToString("; ") { it.doc.path("statement").asText(it.code).take(60) } +
+                    без.take(3).joinToString("; ") { it.doc.path("statement").asText(it.code).сокращённо() } +
                     прочееПокрытие(непокрытые)
             }
 
+            // Н3 (репетиция 28.12, решение владельца 29.12): типовые ограничения
+            // класса, которые лежат черновиком с полки, сцену 5 не закрывают —
+            // иначе она проходила сама и РП её не видел. Считаются свои,
+            // правленые РП и принятые им типовые.
             "constraints_min" -> {
                 val нужно = (аргумент ?: "1").toInt()
-                val есть = живые(область, "constraint").count {
-                    !it.doc.path("removed").asBoolean(false)
+                val действующие = живые(область, "constraint").filter { !it.doc.path("removed").asBoolean(false) }
+                val (нетронутые, решённые) = действующие.partition { типовоеНетронутое(it) }
+                val есть = решённые.size
+                when {
+                    есть >= нужно -> null
+                    нетронутые.isNotEmpty() ->
+                        "ограничений $есть из $нужно: типовые класса не просмотрены (${нетронутые.size}) — примите подходящие или добавьте свои"
+                    else -> "ограничений $есть из $нужно: рамки проекта задаются здесь и дальше работают запретами"
                 }
-                if (есть >= нужно) null
-                else "ограничений $есть из $нужно: рамки проекта задаются здесь и дальше работают запретами"
             }
 
             // Истина 17.09 (`need.coverage_rule`): выход считает ТОЛЬКО нужды,
@@ -141,7 +154,7 @@ class DomainGateEvaluator(
                 val без = непокрытые.filter { видПокрытия(it) == СЕРВИС }
                 if (без.isEmpty()) null
                 else "нужд без сервиса: ${без.size} — " +
-                    без.take(3).joinToString("; ") { it.doc.path("statement").asText(it.code).take(60) } +
+                    без.take(3).joinToString("; ") { it.doc.path("statement").asText(it.code).сокращённо() } +
                     прочееПокрытие(непокрытые)
             }
 
@@ -201,7 +214,7 @@ class DomainGateEvaluator(
                 }
                 if (открытые.isEmpty()) null
                 else "открыто замечаний ${точка}: ${открытые.size} — " + открытые.take(3).joinToString("; ") {
-                    "«${it.doc.path("text").asText().take(60)}» → сцена ${it.doc.path("returns_to_scene").asText("?")}"
+                    "«${it.doc.path("text").asText().сокращённо()}» → сцена ${it.doc.path("returns_to_scene").asText("?")}"
                 }
             }
 

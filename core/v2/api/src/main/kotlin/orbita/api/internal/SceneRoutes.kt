@@ -88,6 +88,9 @@ class SceneRoutes(
             сторона(требуется(query, "project"), разобрать(body))
 
         method == "POST" && path == "/v2/needs" -> нужда(требуется(query, "project"), разобрать(body))
+        // Н3: РП принимает типовые ограничения класса — без этого черновики с
+        // полки сцену 5 не закрывают.
+        method == "POST" && path == "/v2/constraints/accept" -> принятьРамки(требуется(query, "project"), разобрать(body))
 
         // Носитель уже заведённой нужды. Нужен там, где нужда пришла
         // разбором, а названного носителя в проекте не оказалось: система
@@ -622,9 +625,12 @@ class SceneRoutes(
         // Носителей нужда называет полем «owner» (одна сторона) либо «owners»
         // (несколько) — ими закрывается связь онтологии «owns→stakeholder».
         // Нужда — много носителей (истина 24.09): запись держит их списком
-        // ссылок `stakeholders`, зеркалящим связи owns.
+        // ссылок `stakeholders`, зеркалящим связи owns. Поле схемы
+        // `stakeholders` — тоже носители: раньше оно записывалось, а связь
+        // owns не заводилась, и сцена 3 молча оставалась красной (Н4, 28.12).
         val область = Area.Project(проект)
         val названные = (телоСырое.path("owners").takeIf { it.isArray }?.map { it.asText("") }.orEmpty() +
+            телоСырое.path("stakeholders").takeIf { it.isArray }?.map { it.asText("") }.orEmpty() +
             listOf(телоСырое.path("owner").asText(""), телоСырое.path("stakeholder").asText("")))
             .map { it.trim() }.filter { it.isNotBlank() }.distinct()
         val носители = названные.map { имя ->
@@ -646,6 +652,32 @@ class SceneRoutes(
             links.link("owns", сторона.id, ответ.body.path("id").asText(), Provenance(Channel.MANUAL, автор(тело)))
         }
         return ответ
+    }
+
+    /**
+     * Принять типовые ограничения класса (Н3, 29.12): запись остаётся
+     * типовой — канал «полка», автор — принявший, — статус становится
+     * `accepted`. Содержание не меняется; править его — обычной правкой.
+     */
+    private fun принятьРамки(проект: String, тело: JsonNode): V2Router.Ответ {
+        val область = Area.Project(проект)
+        val автор = тело.path("author").asText("").trim()
+        require(автор.isNotBlank()) { "укажите author — кто принимает рамки проекта" }
+        val коды = тело.path("codes").map { it.asText("").trim() }.filter { it.isNotBlank() }.distinct()
+        require(коды.isNotEmpty()) { "отметьте ограничения: codes" }
+        val записи = коды.map { код ->
+            val з = store.byCode(область, код) ?: throw NoSuchElementException("ограничения «$код» в проекте нет")
+            require(з.kind == "constraint") { "«$код» — не ограничение, а ${з.kind}" }
+            require(з.status != "cancelled") { "ограничение «$код» снято с учёта: принимать нечего" }
+            з
+        }
+        val принято = записи.filter { it.status != "accepted" }
+        принято.forEach { з ->
+            store.update(з.id, з.doc, Provenance(з.provenance.channel, автор, source = з.provenance.source), "accepted")
+        }
+        val ответ = mapper.createObjectNode().put("accepted", принято.size).put("already", записи.size - принято.size)
+        ответ.set<JsonNode>("phase", PhaseJson.вид(engine.view(проект), mapper))
+        return V2Router.Ответ(200, ответ)
     }
 
     /**
