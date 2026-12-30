@@ -1874,9 +1874,9 @@ kinds:
     note: ''
     label: Наименование
   - name: steps
-    type: ref[] function ≥1 (ordered)
+    type: '[{what*:text,actor*:str,component?:str,function?:ref function}]'
     required: true
-    note: ''
+    note: 'шаг — объект (решение владельца 30.12): что делается, кто делает (участник), узел состава, когда участник им разрешился, и функция, когда шаг ею назван; ≥1, по порядку'
     label: Шаги
   - name: ack_steps
     type: ref[] function

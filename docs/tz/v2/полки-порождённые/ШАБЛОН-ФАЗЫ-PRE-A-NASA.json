@@ -1099,6 +1099,11 @@
           "title": "допущения к MCR подтверждены или сняты"
         },
         {
+          "check": "profile_models_verified:MCR",
+          "blocking": true,
+          "title": "обязательные модели профиля к MCR дали ответ и верифицированы"
+        },
+        {
           "check": "topics_resolved",
           "blocking": true,
           "title": "темы с принятыми фактами разрешены в сущности"
