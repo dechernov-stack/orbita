@@ -11,6 +11,7 @@
 // мер (§2.1-C2) — здесь их ещё нет.
 package orbita.ai
 
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import orbita.ai.api.AiFactory
@@ -248,6 +249,36 @@ class RequirementDeriveTest {
 
         assertEquals(2, прогон.diff.new.size, "две адекватные цены живут, рублевая мелочь отбита")
         assertTrue("адекватного порядка" in (прогон.note ?: ""), "отказ называет ворота: ${прогон.note}")
+    }
+
+    @Test
+    fun `естественная мера — мелочь в млн долл приведена, долларовая цена читается в своей единице`() {
+        // Решение владельца 30.12: в таких случаях предлагать естественные меры —
+        // доллары, килограммы. Справочник — настоящая полка единиц: «млн $»
+        // курсовая единица, в канон не сводится, и ворота цены раньше отбивали
+        // любую долларовую меру словами «не сводится к границе».
+        схема(видУзла = "element")
+        val корень = generateSequence(java.io.File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+            .first { java.io.File(it, "docs/tz/v2/полки-порождённые").isDirectory }
+        val полка = mapper.readTree(java.io.File(корень, "docs/tz/v2/полки-порождённые/ПОЛКА-ЕДИНИЦЫ.json"))
+        полка.path("items").forEach { з ->
+            store.create(з.path("code").asText(), "unit", Area.Library, null, (з.deepCopy() as ObjectNode).apply { remove("code") }, Provenance(Channel.SHELF, "полка"))
+        }
+        val дериверД = дериверСМерами(KnowledgeFactory.measures(store, mapper))
+        канал.ответ = """
+            {"requirements":[
+              {"id":"r1","derives_from":"RQ-S-1","statement":"Терминал не дороже долларовой мелочи.",
+               "measure":{"value":"0.000001","unit":"млн $"},"why":"искажённая массовка"},
+              {"id":"r2","derives_from":"RQ-S-1","statement":"Терминал не дороже 50 тысяч долларов.",
+               "measure":{"value":"≤ 0.05","unit":"млн $"},"why":"адекватная цена"}
+            ]}
+        """.trimIndent()
+
+        val прогон = дериверД.deriveInto(ПРОЕКТ, "C-0007", АВТОР, синтез)
+        val заметка = прогон.note ?: ""
+        assertTrue("мера r1 0.000001 млн $ → 1 долл" in заметка, "приведение — пометой прогона: $заметка")
+        assertTrue("ценовая граница 1 долл ≈ 1 $ вне адекватного порядка" in заметка, "доллар за терминал отбит уже в естественной записи: $заметка")
+        assertEquals(1, прогон.diff.new.size, "50 тыс $ проходит: цена читается в своей единице")
     }
 
     @Test

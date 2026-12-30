@@ -34,6 +34,8 @@ internal data class ЕдиницаКанона(
     val offset: Double = 0.0,
     /** Дата курса: валюты сравнимы только в пределах одной даты. */
     val rateDate: String? = null,
+    /** Имя единицы справочника («кг», «млн долл») — им пишется естественная мера. */
+    val name: String = symbol,
 )
 
 /** Величина, приведённая к канону своей размерности. */
@@ -86,6 +88,36 @@ internal class Normalize(
 
     /** Размерность написания: `null` — единицы в справочнике нет. */
     fun размерность(единица: String): String? = единицы[ключЕдиницы(единица)]?.dimension
+
+    /**
+     * Семья единицы (решение владельца 30.12 — естественные меры): единицы той
+     * же размерности, между которыми величина переводится множителем, — имя и
+     * множитель: число в данной единице × множитель = число в этой. Линейные — по `factor` справочника. Курсовые
+     * (валюта) между собой не сводятся, но внутри одной валюты приставка —
+     * тот же множитель: «млн долл» → «тыс долл» → «долл». Остальное (лог,
+     * смещение) — без семьи.
+     */
+    fun семья(написание: String): List<Pair<String, Double>> {
+        val своя = единицы[ключЕдиницы(написание)] ?: return emptyList()
+        val все = единицы.values.distinct().filter { it.dimension == своя.dimension && it.conversionType == своя.conversionType }
+        return when (своя.conversionType) {
+            "linear" -> все.filter { it.factor > 0 }.map { it.name to своя.factor / it.factor }
+            "rate" -> {
+                val (валюта, множитель) = приставкаВалюты(своя.name)
+                все.mapNotNull { е -> приставкаВалюты(е.name).takeIf { it.first == валюта }?.let { е.name to множитель / it.second } }
+            }
+            else -> emptyList()
+        }
+    }
+
+    private val ПРИСТАВКИ = listOf("млрд" to 1e9, "млн" to 1e6, "тыс" to 1e3)
+
+    /** «млн долл» → («долл», 1e6); без приставки — множитель 1. */
+    private fun приставкаВалюты(имя: String): Pair<String, Double> {
+        val т = ключЕдиницы(имя)
+        val п = ПРИСТАВКИ.firstOrNull { т.startsWith(it.first + " ") }
+        return if (п == null) т to 1.0 else т.removePrefix(п.first).trim() to п.second
+    }
 
     /**
      * Величина поля (measure · bound) в канон размерности.
@@ -316,6 +348,7 @@ internal class Normalize(
                     conversionType = д.path("conversion_type").asText("linear"),
                     offset = д.path("offset").asDouble(0.0),
                     rateDate = д.path("rate_date").asText("").ifBlank { null },
+                    name = д.path("name").asText("").ifBlank { д.path("symbol").asText("") },
                 )
                 // Единица узнаётся любым своим написанием: символом, именем, кодом
                 // и всеми `spellings` полки (§0 правки 28.09) — «мин», «минут»,
@@ -409,6 +442,53 @@ internal class NormalizeMeasures(
             mapper.createObjectNode().put("value", число).put("unit", единица),
         ).канон ?: return null
         return orbita.knowledge.api.Bound(оп?.ifBlank { null }, канон.value, канон.unit, канон.dimension)
+    }
+
+    /** Оператор и число меры: явный op, знак в значении, `max` как «≤», `min` как «≥». */
+    private fun операторИЧисло(measure: JsonNode): Pair<String?, Double>? {
+        val явный = ВеличинаФакта.разобрать(measure.path("value").asText(""), measure.path("op").asText("").ifBlank { null })
+        val (оп, текст) = when {
+            явный.first != null -> явный
+            measure.path("max").asText("").isNotBlank() -> "<=" to measure.path("max").asText("")
+            measure.path("min").asText("").isNotBlank() -> ">=" to measure.path("min").asText("")
+            else -> явный
+        }
+        return ВеличинаФакта.парсЧисло(текст)?.let { оп?.ifBlank { null } to it }
+    }
+
+    override fun ownBound(measure: JsonNode): orbita.knowledge.api.Bound? {
+        val единица = measure.path("unit").asText("").trim().ifBlank { return null }
+        val размерность = нормализация.размерность(единица) ?: return null
+        val (оп, число) = операторИЧисло(measure) ?: return null
+        return orbita.knowledge.api.Bound(оп, число, единица, размерность)
+    }
+
+    override fun natural(measure: JsonNode): JsonNode? {
+        val единица = measure.path("unit").asText("").trim().ifBlank { return null }
+        val (оп, число) = операторИЧисло(measure) ?: return null
+        if (число == 0.0 || Math.abs(число) in ЕСТЕСТВЕННО) return null
+        // Число от 1 до 1000 — естественно; нет такой единицы — ближайшая к этому.
+        fun удаление(v: Double): Double {
+            val п = Math.log10(Math.abs(v))
+            return if (п >= 0.0 && п < 3.0) 0.0 else if (п < 0.0) -п else п - 3.0 + 1e-9
+        }
+        val лучшая = нормализация.семья(единица).map { (имя, множитель) -> имя to число * множитель }
+            .minByOrNull { удаление(it.second) } ?: return null
+        if (Normalize.ключЕдиницы(лучшая.first) == Normalize.ключЕдиницы(единица) ||
+            удаление(лучшая.second) >= удаление(число)
+        ) return null
+        val значение = java.math.BigDecimal(лучшая.second).round(java.math.MathContext(6)).stripTrailingZeros().toDouble()
+        return (measure.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()).apply {
+            remove(listOf("min", "max", "op"))
+            put("value", значение)
+            put("unit", лучшая.first)
+            if (оп != null) put("op", оп)
+        }
+    }
+
+    private companion object {
+        /** Число в своей единице, которое не правят: от сотой до ста тысяч. */
+        val ЕСТЕСТВЕННО = 0.01..1e5
     }
 }
 
