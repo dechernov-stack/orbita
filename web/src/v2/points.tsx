@@ -11,6 +11,16 @@ import { Полоса, useПолосы } from './ui/band'
 import { ИконКнопка } from './ui/iconbutton'
 import { Маркер } from './ui/tabs'
 
+/** Легенда кодов зрелости Романова (подтверждена владельцем 30.12). */
+export const ЗРЕЛОСТЬ: Record<string, string> = {
+  'С': 'концептуальный уровень', 'Р': 'предварительный', F: 'окончательный', U: 'обновление',
+  'Σ': 'сводный, итоговый набор', 'Δ': 'изменения, актуализация', x: 'не требуется', '°': 'по необходимости',
+}
+
+export function зрелостьСловом(код: string): string {
+  return ЗРЕЛОСТЬ[код] ?? 'код вне легенды'
+}
+
 /**
  * Точки, перед которыми спрашивают полноту у внешнего контура: внутренний
  * обзор и MCR. Перед воротами вопрос ставится по всем пяти классам сразу —
@@ -493,7 +503,7 @@ function Позиция({ п, вердикт, занято = false, onВерди
         ? <span className="v2-dim" title="к этой точке не оценивается">·</span>
         : <Маркер health={п.passed ? 'ok' : п.blocking ? 'block' : 'debt'} title={п.passed ? 'зрелость достигнута' : п.blocking ? 'зрелость не достигнута — держит точку' : 'зрелость не достигнута — помета'} />}
       {/* Коды зрелости Романова (F · U · x) — единственный перечень без слов: легенда за владельцем (27.09). */}
-      <span className="v2-check__t"><span className="v2-mono" title="код зрелости Романова: легенда кодов зрелости не задана">{п.maturity}</span> {п.artifact}</span>
+      <span className="v2-check__t"><span className="v2-mono" title={`код зрелости Романова: ${зрелостьСловом(п.maturity)}`}>{п.maturity}</span> {п.artifact}</span>
       {п.why && п.passed !== true && <span className="v2-cnt"> — {п.why}</span>}
       {п.passed === true && п.our_ref?.startsWith('kind:') && <span className="v2-cnt" title={п.why ?? ''}> — записи есть</span>}
       {onВердикт && (
