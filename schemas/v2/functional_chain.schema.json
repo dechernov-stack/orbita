@@ -92,9 +92,28 @@
     "steps": {
       "type": "array",
       "items": {
-        "type": "string",
-        "description": "ссылка на вид: function ≥1 (ordered)"
-      }
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "function": {
+            "type": "string",
+            "description": "ссылка на вид: function"
+          }
+        },
+        "required": [
+          "what",
+          "actor"
+        ]
+      },
+      "description": "шаг — объект (решение владельца 30.12): что делается, кто делает (участник), узел состава, когда участник им разрешился, и функция, когда шаг ею назван; ≥1, по порядку"
     },
     "ack_steps": {
       "type": "array",

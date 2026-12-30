@@ -110,8 +110,9 @@ class RequirementDeriver(
         val поКоду = родители.associateBy { it.code }
         val предложения = mutableListOf<FormationProposal>()
         val отказы = mutableListOf<String>()
+        val приведено = mutableListOf<String>()
         корень.path("requirements").forEachIndexed { номер, узелОтвета ->
-            runCatching { предложение(узелОтвета, поКоду, носитель = узел.id, уровень = дочернийУровень) }
+            runCatching { предложение(узелОтвета, поКоду, носитель = узел.id, уровень = дочернийУровень, приведено) }
                 .onSuccess { предложения += it }
                 .onFailure { отказы += "требование ${имя(узелОтвета, номер)}: ${it.message}" }
         }
@@ -120,7 +121,14 @@ class RequirementDeriver(
         // × (1 − резерв)). Не отказ: как делить бюджет, решает человек; отказ
         // доли сверх потолка встаёт при ПРИЁМЕ (SynthesisRoutes).
         val пометы = budgets?.let { пометыБюджета(project, предложения, it) }.orEmpty()
-        val заметка = (listOf("деривация «$node» (${дочернийУровень}): ${родители.size} родит., ${предложения.size} предл.") + пометы)
+        // Мера родителя в неестественной записи — помета: ребёнок её
+        // наследует, а править её — человеку, в карточке родителя.
+        val пометыРодителей = родители.mapNotNull { р ->
+            val мера = р.doc.path("measure").takeIf { it.isObject } ?: return@mapNotNull null
+            measures.natural(мера)?.let { "мера родителя ${р.code} ${запись(мера)} — естественнее ${запись(it)}: поправьте её в карточке" }
+        }
+        val заметка = (listOf("деривация «$node» (${дочернийУровень}): ${родители.size} родит., ${предложения.size} предл.") +
+            приведено + пометыРодителей + пометы)
             .joinToString(" · ")
 
         return synthesizer.record(project, author, отпечаток, заметка, предложения, отказы, trigger = РУЧНОЙ, пакет = ПАКЕТ)
@@ -164,6 +172,7 @@ class RequirementDeriver(
         поКоду: Map<String, Entity>,
         носитель: String,
         уровень: String,
+        приведено: MutableList<String> = mutableListOf(),
     ): FormationProposal {
         val кодРодителя = узел.path("derives_from").asText("").trim()
         require(кодРодителя.isNotBlank()) { "деривация без родителя: не назван derives_from" }
@@ -180,7 +189,15 @@ class RequirementDeriver(
         // Ворота единицы: мерное требование несёт единицу из справочника
         // (диф 29.09). Единицу вне справочника ворота отбивают — число без
         // известной единицы сравнивать и сводить в бюджет нечем.
-        val мера = узел.path("measure")
+        val мера = узел.path("measure").let { исходная ->
+            // Естественная мера (решение владельца 30.12): «≤ 1e-6 млн долл» —
+            // это «≤ 1 долл», «0.0005 т» — «500 г». Предложение несёт
+            // естественную запись, приведение — пометой прогона.
+            if (!исходная.isObject) исходная
+            else measures.natural(исходная)?.also { н ->
+                приведено += "мера ${имя(узел, 0)} ${запись(исходная)} → ${запись(н)}"
+            } ?: исходная
+        }
         if (мера.isObject && мера.path("unit").asText("").isNotBlank()) {
             val единица = мера.path("unit").asText("").trim()
             require(measures.dimension(единица) != null) {
@@ -215,7 +232,9 @@ class RequirementDeriver(
         if (мера.isObject && мера.path("unit").asText("").isNotBlank() &&
             measures.dimension(мера.path("unit").asText().trim()) == ДЕНЕЖНАЯ_РАЗМЕРНОСТЬ
         ) {
-            val цена = measures.bound(мера)
+            // Курсовые единицы (доллары) в канон не сводятся — цена читается
+            // в своей единице: приставка и валюта разбираются ниже.
+            val цена = measures.bound(мера) ?: measures.ownBound(мера)
                 ?: throw IllegalArgumentException("денежный показатель не сводится к границе (единица или значение)")
             require(ценаАдекватна(цена)) {
                 val вБазе = ценаВБазе(цена)?.let { (значение, валюта) -> " ≈ ${число(значение)} $валюта" } ?: ""
@@ -336,6 +355,13 @@ class RequirementDeriver(
         return база in низ..верх
     }
 
+    /** Мера словами: «≤ 1 долл». */
+    private fun запись(м: JsonNode): String {
+        val оп = м.path("op").asText("").let { mapOf("<=" to "≤", ">=" to "≥")[it] ?: it }
+        val значение = м.path("value").let { if (it.isNumber) число(it.asDouble()) else it.asText("") }
+        return listOf(оп, значение, м.path("unit").asText("")).filter { it.isNotBlank() }.joinToString(" ")
+    }
+
     private fun граница(b: Bound): String =
         listOfNotNull(b.op, число(b.value), b.unit).joinToString(" ")
 
@@ -365,8 +391,12 @@ class RequirementDeriver(
             // модели она же подсказывает, в какой размерности отвечать.
             val мера = р.doc.path("measure").takeIf { it.isObject }?.let {
                 val канон = measures.canonical(it)
-                if (канон != null) " [${число(канон.value)} ${канон.unit}]"
-                else " [${it.path("value").asText("")}${it.path("unit").asText("")}]"
+                // Канон денег — млн руб: родитель в 500 ₽ звучал бы «0.0005 млн
+                // руб» и звал модель к той же записи. Рядом — естественная.
+                if (канон != null) {
+                    val естественная = measures.natural(mapper.createObjectNode().put("value", канон.value).put("unit", канон.unit))
+                    " [${число(канон.value)} ${канон.unit}" + (естественная?.let { н -> " = ${запись(н)}" } ?: "") + "]"
+                } else " [${it.path("value").asText("")}${it.path("unit").asText("")}]"
             } ?: ""
             "- ${р.code} (ступень $уровеньР) $текст$мера"
         }
@@ -375,7 +405,9 @@ class RequirementDeriver(
             appendLine("Для каждого выводимого требования назови derives_from (код родителя из списка),")
             appendLine("формулировку узла шаблоном EARS и, если требование мерное, measure (доля бюджета")
             appendLine("родителя) с единицей из справочника — в той же размерности, что показатель")
-            appendLine("родителя (он дан в канонической единице). Уровень не указывай — его ставит")
+            appendLine("родителя (он дан в канонической единице). Число пиши в естественной единице этой")
+            appendLine("размерности — от 1 до 1000: «≤ 50 тыс долл», «500 г», а не «0.05 млн долл», «0.0005 т».")
+            appendLine("Уровень не указывай — его ставит")
             appendLine("система по узлу. derives_from — только из списка, код не придумывай. Ответ — по схеме.")
         }
         return шапка + список + хвост

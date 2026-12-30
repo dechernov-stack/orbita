@@ -134,8 +134,14 @@ class EntityArchitecture(
             Layer(
                 "chains", "Функциональные цепочки",
                 строки("functional_chain") { цепочка ->
-                    val шаги = цепочка.doc.path("steps").joinToString(" → ") {
-                        store.byId(it.asText())?.code ?: it.asText()
+                    // Шаг — объект {what, actor, component, function} (истина 30.12):
+                    // функцией, если шаг ею назван, иначе словами «что делается».
+                    // Прежние записи со ссылкой строкой читаются как были.
+                    val шаги = цепочка.doc.path("steps").joinToString(" → ") { ш ->
+                        if (ш.isObject) {
+                            ш.path("function").asText("").ifBlank { null }?.let { store.byId(it)?.code ?: it }
+                                ?: ш.path("what").asText("").ifBlank { ш.path("actor").asText("") }
+                        } else store.byId(ш.asText())?.code ?: ш.asText()
                     }
                     "${цепочка.code} ${цепочка.doc.path("name").asText("")}: $шаги"
                 },

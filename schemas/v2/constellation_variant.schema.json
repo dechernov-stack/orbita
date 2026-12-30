@@ -184,6 +184,34 @@
     },
     "working": {
       "type": "boolean"
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "description": "показатели варианта (решение владельца 30.12): ключ — критерий сравнения (вид criterion), порог и «хуже, если» — у критерия; отдельного вида metric не заводится"
     }
   },
   "required": [

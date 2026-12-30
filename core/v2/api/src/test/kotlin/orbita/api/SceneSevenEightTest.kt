@@ -117,7 +117,12 @@ class SceneSevenEightTest {
 
     /** Волны 1–2 в одну строку: до сцены 7 доходим уже проверенным путём. */
     private fun сцены1до6() {
-        router.handle("POST", "/v2/projects", emptyMap(), """{"name":"Волна 3","code":"$проект"}""")
+        // Класс миссии без обязательных моделей к MCR: с 30.12 точка MCR в Pre-A
+        // требует обязательные модели профиля, а без класса профиля нет вовсе.
+        store.create("MC-T", "mission_class", Area.Library, null,
+            mapper.readTree("""{"name":"класс теста","mandatory_models":[]}"""),
+            orbita.kernel.api.Provenance(orbita.kernel.api.Channel.PACKAGE, "поставка"))
+        router.handle("POST", "/v2/projects", emptyMap(), """{"name":"Волна 3","code":"$проект","mission_class":"MC-T"}""")
         router.handle("POST", "/v2/intent", параметры,
             """{"for_whom":"перевозчики","what":"телеметрия груза","where":"СМП","horizon":"2033","accepted":true}""")
         val стороны = (1..3).map { n ->

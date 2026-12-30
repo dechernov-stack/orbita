@@ -791,6 +791,47 @@
       "code": "musd"
     },
     {
+      "dimension": "деньги",
+      "symbol": "USD",
+      "name": "долл",
+      "canonical": false,
+      "conversion_type": "rate",
+      "spellings": [
+        "долл",
+        "долларов",
+        "доллар",
+        "$"
+      ],
+      "code": "usd"
+    },
+    {
+      "dimension": "деньги",
+      "symbol": "kUSD",
+      "name": "тыс долл",
+      "canonical": false,
+      "conversion_type": "rate",
+      "spellings": [
+        "тыс долл",
+        "тыс. долл",
+        "тыс долларов",
+        "тыс $"
+      ],
+      "code": "kusd"
+    },
+    {
+      "dimension": "деньги",
+      "symbol": "BUSD",
+      "name": "млрд долл",
+      "canonical": false,
+      "conversion_type": "rate",
+      "spellings": [
+        "млрд долл",
+        "млрд долларов",
+        "млрд $"
+      ],
+      "code": "busd"
+    },
+    {
       "dimension": "удельная стоимость выведения",
       "symbol": "MRUB/kg",
       "name": "млн руб/кг",

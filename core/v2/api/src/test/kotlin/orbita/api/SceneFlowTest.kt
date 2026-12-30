@@ -50,6 +50,8 @@ class SceneFlowTest {
                     orbita.programmatics.api.ProgrammaticsFactory.gateChecks(
                         store,
                         orbita.programmatics.api.ProgrammaticsFactory.programmatics(store, mapper),
+                    ).of(проект, условие) ?: orbita.architecture.api.ArchitectureFactory.gateChecks(
+                        store, orbita.architecture.api.ArchitectureFactory.architecture(store, links, mapper),
                     ).of(проект, условие)
                 },
             ),
@@ -188,9 +190,13 @@ class SceneFlowTest {
         // SceneSevenEightTest: концепция, состав, требования, базирование.
         val mcr = фаза.path("gates").single { it.path("key").asText() == "MCR" }
         assertEquals(
-            listOf("сцена 7 ещё не прожита", "сцена 8 ещё не прожита"),
+            listOf(
+                "сцена 7 ещё не прожита", "сцена 8 ещё не прожита",
+                // С 30.12 MCR требует обязательные модели профиля; у проекта без класса профиля нет.
+                "у проекта не выбран класс миссии: обязательные модели берутся из его профиля",
+            ),
             mcr.path("blocking").map { it.asText() },
-            "после сцены 6 точка держится концепцией и требованиями",
+            "после сцены 6 точка держится концепцией, требованиями и обязательными моделями",
         )
         assertEquals("open", сцена(фаза, "7").path("state").asText(), "сцена 7 открылась сама")
     }

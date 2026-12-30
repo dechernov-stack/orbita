@@ -88,7 +88,7 @@ class PointsEngineTest {
         assertEquals("document_baselined:fad", fad.check, "FAD из поставки 09.09 держит KDP-A кодом F — базированием")
         assertTrue(fad.blocking && fad.codes["KDP-A"] == "F")
         assertEquals("MCR", точки.first { it.key == "internal_review" }.checklistOf)
-        assertNotNull(mcr.legendNote, "легенда кодов — предположительно, и это сказано")
+        assertTrue(mcr.legendNote.orEmpty().contains("F — окончательный"), "легенда кодов (подтверждена 30.12) — словами: ${mcr.legendNote}")
     }
 
     @Test
